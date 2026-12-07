@@ -1,0 +1,19 @@
+name: CI
+
+# Executa a validação quando um PR para main é aberto ou atualizado.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v6
+
+      - name: Validar a estrutura inicial
+        run: bash scripts/smoke-test.sh
