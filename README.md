@@ -50,6 +50,12 @@ docker compose -f devops/compose.yaml run --rm --no-deps -T --workdir /workspace
 
 Os comandos acima conferem o ambiente antes da integração do código da aplicação. O Compose espera um projeto Spring Boot com Maven em `back/` e um projeto Angular CLI em `front/`, com `package-lock.json` e um script `npm start` que execute `ng serve`. Se o time usar outras pastas, defina `BACKEND_DIR` e `FRONTEND_DIR` com caminhos relativos à raiz do repositório.
 
+Para rodar o Hello World do Angular enquanto o backend está em desenvolvimento, suba só o frontend.
+
+```bash
+docker compose -f devops/compose.yaml up --no-deps frontend
+```
+
 Quando os dois projetos estiverem nessas pastas, suba os serviços.
 
 ```bash
@@ -63,3 +69,17 @@ docker compose -f devops/compose.yaml up
 ### Validação sem Docker
 
 Se você estiver usando ferramentas instaladas no WSL ou Linux, selecione o JDK 25 e, se usa nvm, rode `nvm install` e `nvm use` dentro de `front/`. Na raiz do clone, confira as versões com `bash devops/scripts/check-environment.sh`.
+
+
+## Ambientes na AWS
+
+| Ambiente | Branch | Build Angular |
+| --- | --- | --- |
+| Dev | `dev` | `development` |
+| Produção | `main` | `production` |
+
+No **AWS Amplify Hosting**, conecte o GitHub ao repositório `PHEvers/Equipe8` e habilite a opção de monorepo com a pasta `front`. O `amplify.yml` na raiz define o build e usa `front/dist/radar/browser` como saída do Angular. Confirme que `AMPLIFY_MONOREPO_APP_ROOT` está definido como `front`.
+
+Conecte primeiro a branch `dev`. Depois do merge da base do Angular na `main`, conecte `main` como Produção. O Amplify oferece uma URL por branch. Abra as duas e confirme o nome do ambiente na tela.
+
+Esta configuração publica o frontend estático. O backend Spring Boot terá seu próprio deploy quando o código da API estiver no repositório. O proxy do Angular no Compose é usado no desenvolvimento local.
