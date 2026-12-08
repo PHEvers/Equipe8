@@ -17,3 +17,23 @@ jobs:
 
       - name: Validar a estrutura inicial
         run: bash scripts/smoke-test.sh
+
+  environment:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v6
+
+      - name: Configurar JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version-file: .java-version
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Verificar o ambiente
+        run: bash scripts/check-environment.sh
