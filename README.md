@@ -23,24 +23,32 @@ O **Radar de Iniciativas** reúne dados fictícios de diferentes unidades de neg
 | --- | --- | --- |
 | Backend | Java 25 e Spring Boot 4.1.1 | API REST e sincronização das fontes simuladas |
 | Frontend | Angular 22 | Tabela executiva e quadro por unidade |
-| Ambiente de desenvolvimento | JDK 25 e Node.js 24 LTS (24.15.0 ou superior na série 24) | Execução local e CI |
+| Ambiente de desenvolvimento | Docker Compose, JDK 25 e Node.js 24 LTS | Execução em contêineres e validação na CI |
 | Integração contínua | GitHub Actions | Verificação dos pré-requisitos e da estrutura em PRs para `main` |
 
-## Preparar o ambiente local
+## Preparar com Docker Compose
 
-1. Instale o **JDK 25** e confira se `java` e `javac` estão disponíveis no terminal em que você vai trabalhar. No Windows com WSL, use o JDK do ambiente Linux.
-2. Se usa **nvm** no WSL ou Linux, rode os comandos abaixo na raiz do clone. Eles leem a versão configurada em `.nvmrc`. Com outro gerenciador, selecione o Node.js 24 (a partir de 24.15.0).
+No Windows, inicie o Docker Desktop e habilite a integração com sua distribuição WSL. Na raiz do clone, confira o Docker e valide os dois contêineres.
 
-   ```bash
-   nvm install
-   nvm use
-   ```
+```bash
+docker info
+docker compose config --quiet
+docker compose run --rm --no-deps -T --workdir /workspace backend mvn --version
+docker compose run --rm --no-deps -T --workdir /workspace frontend node --version
+```
 
-3. Valide os pré-requisitos e o repositório no mesmo terminal.
+Os comandos acima conferem o ambiente antes da integração do código da aplicação. O Compose espera um projeto Spring Boot com Maven em `backend/` e um projeto Angular CLI em `frontend/`, com `package-lock.json` e um script `npm start` que execute `ng serve`. Se o time usar outras pastas, defina `BACKEND_DIR` e `FRONTEND_DIR` com caminhos relativos à raiz do repositório.
 
-   ```bash
-   bash scripts/check-environment.sh
-   bash scripts/smoke-test.sh
-   ```
+Quando os dois projetos estiverem nessas pastas, suba os serviços.
 
-Para preparar a futura execução em contêineres, confira também se `docker info` acessa o daemon e se `docker compose version` retorna uma versão. Os comandos para iniciar a aplicação serão adicionados quando o backend e o frontend forem integrados ao repositório.
+```bash
+docker compose up
+```
+
+- Painel em http://localhost:4200
+- API em http://localhost:8080. No Angular, use caminhos relativos como `/api/initiatives`. O proxy de desenvolvimento encaminha essas chamadas ao backend.
+- Para encerrar e remover os contêineres do projeto, use `docker compose down`.
+
+### Validação sem Docker
+
+Se você estiver usando ferramentas instaladas no WSL ou Linux, selecione o JDK 25 e, se usa nvm, rode `nvm install` e `nvm use`. Confira as versões com `bash scripts/check-environment.sh`.

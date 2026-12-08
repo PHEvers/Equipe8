@@ -1,0 +1,27 @@
+services:
+  backend:
+    image: maven:3.10.2-eclipse-temurin-25-noble
+    working_dir: /workspace/${BACKEND_DIR:-backend}
+    command: [mvn, spring-boot:run]
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      SERVER_PORT: '8080'
+    ports:
+      - '127.0.0.1:8080:8080'
+    volumes:
+      - .:/workspace
+      - maven-cache:/root/.m2
+
+  frontend:
+    image: node:24-bookworm-slim
+    working_dir: /workspace/${FRONTEND_DIR:-frontend}
+    command: ['sh', '-c', 'npm ci && exec npm start -- --host 0.0.0.0 --port 4200 --poll 1000 --proxy-config /workspace/docker/angular-proxy.json']
+    ports:
+      - '127.0.0.1:4200:4200'
+    volumes:
+      - .:/workspace
+    depends_on:
+      - backend
+
+volumes:
+  maven-cache:
