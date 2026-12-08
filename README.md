@@ -11,6 +11,7 @@ Repositório da Equipe 8 para o Hackathon de DevOps do +Dev2Blu.
 | Kauã Rodrigo Vingla França | Flutter |
 | Henrique Fragoso Fagundes | C# |
 | Pedro Henrique Evers | DevOps |
+| Loester Botelho | Java |
 | Loaster | Java |
 
 ## Projeto
