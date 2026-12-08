@@ -8,8 +8,8 @@ for command_name in java javac node npm; do
   fi
 done
 
-repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-java_major="$(< "$repo_root/.java-version")"
+repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
+java_major="$(< "$repo_root/back/.java-version")"
 java_version="$(java -version 2>&1)"
 javac_version="$(javac -version 2>&1)"
 java_pattern="version \"${java_major}(\.|\+|-|\")"

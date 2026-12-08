@@ -16,7 +16,7 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Validar a estrutura inicial
-        run: bash scripts/smoke-test.sh
+        run: bash devops/scripts/smoke-test.sh
 
   environment:
     runs-on: ubuntu-latest
@@ -28,15 +28,15 @@ jobs:
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version-file: .java-version
+          java-version-file: back/.java-version
 
       - name: Configurar Node.js
         uses: actions/setup-node@v7
         with:
-          node-version-file: .nvmrc
+          node-version-file: front/.nvmrc
 
       - name: Verificar o ambiente
-        run: bash scripts/check-environment.sh
+        run: bash devops/scripts/check-environment.sh
 
   docker-compose:
     runs-on: ubuntu-latest
@@ -45,10 +45,10 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Validar a configuração do Compose
-        run: docker compose config --quiet
+        run: docker compose -f devops/compose.yaml config --quiet
 
       - name: Conferir Maven e Java no contêiner
-        run: docker compose run --rm --no-deps -T --workdir /workspace backend mvn --version
+        run: docker compose -f devops/compose.yaml run --rm --no-deps -T --workdir /workspace backend mvn --version
 
       - name: Conferir Node.js no contêiner
-        run: docker compose run --rm --no-deps -T --workdir /workspace frontend node --version
+        run: docker compose -f devops/compose.yaml run --rm --no-deps -T --workdir /workspace frontend node --version
