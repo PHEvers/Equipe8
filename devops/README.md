@@ -61,7 +61,13 @@ Se fizer o upload pelo console, envie **o conteúdo** de `front/dist/radar/brows
 
 ## CI e diagnóstico
 
-O GitHub Actions roda nos PRs para `main`. Ele executa o smoke test, valida Java e Node, testa a configuração do Compose e compila o Angular nas configurações Dev e Produção. A publicação AWS é executada manualmente pelo script ou pelo console.
+O GitHub Actions roda nos PRs para `dev` e `main`. Ele executa o smoke test, valida Java, Node e Compose e compila o Angular nas duas configurações.
+
+Após um push para `dev` ou `main`, o CI compila o ambiente correspondente e disponibiliza um ZIP com os arquivos de `front/dist/radar/browser/`. O build de Dev é gerado sem source maps.
+
+Para baixar o ZIP, abra **Actions → CI**, selecione a execução da branch e do commit desejados e procure **Artifacts** no resumo. O nome segue o formato `radar-angular-<branch>-<sha>`. Para enviar pelo console do S3, extraia o ZIP e envie os arquivos diretamente à raiz do bucket do ambiente correspondente.
+
+A publicação na AWS continua manual, pelo script ou pelo console.
 
 | Sintoma | O que conferir |
 | --- | --- |
