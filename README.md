@@ -49,6 +49,12 @@ docker compose -f devops/compose.yaml run --rm --no-deps -T --workdir /workspace
 
 Os comandos acima conferem o ambiente antes da integração do código da aplicação. O Compose espera um projeto Spring Boot com Maven em `back/` e um projeto Angular CLI em `front/`, com `package-lock.json` e um script `npm start` que execute `ng serve`. Se o time usar outras pastas, defina `BACKEND_DIR` e `FRONTEND_DIR` com caminhos relativos à raiz do repositório.
 
+Para rodar o Hello World do Angular enquanto o backend está em desenvolvimento, suba só o frontend.
+
+```bash
+docker compose -f devops/compose.yaml up --no-deps frontend
+```
+
 Quando os dois projetos estiverem nessas pastas, suba os serviços.
 
 ```bash
@@ -62,3 +68,7 @@ docker compose -f devops/compose.yaml up
 ### Validação sem Docker
 
 Se você estiver usando ferramentas instaladas no WSL ou Linux, selecione o JDK 25 e, se usa nvm, rode `nvm install` e `nvm use` dentro de `front/`. Na raiz do clone, confira as versões com `bash devops/scripts/check-environment.sh`.
+
+## Deploy na AWS
+
+O frontend de Dev está publicado em [S3 + CloudFront](https://d33qf9ypp0f32m.cloudfront.net/). Consulte o [guia de DevOps](devops/README.md) para executar localmente, reproduzir a infraestrutura e publicar atualizações.
