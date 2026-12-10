@@ -1,9 +1,11 @@
 name: CI
 
-# Executa a validação quando um PR para main é aberto ou atualizado.
+# Valida PRs para as duas branches e gera o build de cada ambiente após pushes.
 on:
   pull_request:
-    branches: [main]
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
 
 permissions:
   contents: read
@@ -74,7 +76,21 @@ jobs:
         run: npm ci
 
       - name: Compilar Dev
-        run: npm run build -- --configuration development
+        if: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/dev' }}
+        run: npm run build -- --configuration development --source-map=false
 
       - name: Compilar Produção
+        if: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/main' }}
         run: npm run build -- --configuration production
+
+      - name: Conferir o HTML do build
+        run: test -s dist/radar/browser/index.html
+
+      # Nos PRs, os builds servem para validação. O ZIP fica vinculado ao push.
+      - name: Enviar artefato Angular
+        if: ${{ github.event_name == 'push' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: radar-angular-${{ github.ref_name }}-${{ github.sha }}
+          path: front/dist/radar/browser/
+          if-no-files-found: error
