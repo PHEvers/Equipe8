@@ -18,6 +18,9 @@ jobs:
       - name: Validar a estrutura inicial
         run: bash devops/scripts/smoke-test.sh
 
+      - name: Validar a sintaxe do script de deploy
+        run: bash -n devops/scripts/deploy-frontend.sh
+
   environment:
     runs-on: ubuntu-latest
     steps:

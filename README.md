@@ -70,16 +70,6 @@ docker compose -f devops/compose.yaml up
 
 Se você estiver usando ferramentas instaladas no WSL ou Linux, selecione o JDK 25 e, se usa nvm, rode `nvm install` e `nvm use` dentro de `front/`. Na raiz do clone, confira as versões com `bash devops/scripts/check-environment.sh`.
 
+## Deploy na AWS
 
-## Ambientes na AWS
-
-| Ambiente | Branch | Build Angular |
-| --- | --- | --- |
-| Dev | `dev` | `development` |
-| Produção | `main` | `production` |
-
-No **AWS Amplify Hosting**, conecte o GitHub ao repositório `PHEvers/Equipe8` e habilite a opção de monorepo com a pasta `front`. O `amplify.yml` na raiz define o build e usa `front/dist/radar/browser` como saída do Angular. Confirme que `AMPLIFY_MONOREPO_APP_ROOT` está definido como `front`.
-
-Conecte primeiro a branch `dev`. Depois do merge da base do Angular na `main`, conecte `main` como Produção. O Amplify oferece uma URL por branch. Abra as duas e confirme o nome do ambiente na tela.
-
-Esta configuração publica o frontend estático. O backend Spring Boot terá seu próprio deploy quando o código da API estiver no repositório. O proxy do Angular no Compose é usado no desenvolvimento local.
+O frontend de Dev está publicado em [S3 + CloudFront](https://d33qf9ypp0f32m.cloudfront.net/). Consulte o [guia de DevOps](devops/README.md) para executar localmente, reproduzir a infraestrutura e publicar atualizações.
