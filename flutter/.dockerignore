@@ -1,0 +1,7 @@
+# Mantém segredos, dados locais e builds fora da imagem.
+**/.env
+**/data/
+**/.dart_tool/
+**/build/
+**/.git/
+apps/radar_app/
