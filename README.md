@@ -79,11 +79,11 @@ O workflow **Flutter CI** valida o aplicativo e roda os testes dos pacotes Dart.
 
 ## Deploy na AWS
 
-O frontend do Radar está publicado em dois ambientes. A página inicial de teste exibe o nome do ambiente.
+Use **Radar Flutter** para abrir a tela de login. A raiz de cada ambiente serve a página Angular. O endpoint `/health` verifica a disponibilidade da API Dart.
 
-| Ambiente | Branch | URL |
-| --- | --- | --- |
-| Dev | `dev` | [Abrir Dev](https://d33qf9ypp0f32m.cloudfront.net/) |
-| Produção | `main` | [Abrir Produção](https://d2yrtje8uw8udx.cloudfront.net/) |
+| Ambiente | Branch | Radar Flutter | Angular | Saúde da API Dart |
+| --- | --- | --- | --- | --- |
+| Dev | `dev` | [Radar Flutter Dev](https://d33qf9ypp0f32m.cloudfront.net/flutter/index.html) | [Angular Dev](https://d33qf9ypp0f32m.cloudfront.net/) | [Health check Dev](https://d33qf9ypp0f32m.cloudfront.net/health) |
+| Produção | `main` | [Radar Flutter Produção](https://d2yrtje8uw8udx.cloudfront.net/flutter/index.html) | [Angular Produção](https://d2yrtje8uw8udx.cloudfront.net/) | [Health check Produção](https://d2yrtje8uw8udx.cloudfront.net/health) |
 
 Cada push em `dev` ou `main` gera um ZIP no GitHub Actions. A publicação do Angular é manual e usa um bucket S3 privado por ambiente, servido por CloudFront com HTTPS e OAC. Consulte o [guia de DevOps](devops/README.md) para ver os recursos da AWS, publicar uma versão e validar o ambiente.
