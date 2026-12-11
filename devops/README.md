@@ -31,6 +31,10 @@ docker compose -f devops/compose.yaml up --no-deps frontend
 
 Abra http://localhost:4200. O Compose também define o serviço Java/Maven em `back/` e um proxy Angular para `/api/`. Rode os dois serviços juntos quando houver uma aplicação Spring Boot em `back/`. O ambiente local do Flutter e da API Dart está detalhado no [guia do Flutter](../front/flutter/README.md).
 
+## Adoção do Terraform
+
+O [guia Terraform](terraform/README.md) registra o inventário da AWS, a fundação e a ordem de importação. O procedimento histórico abaixo registra como os ambientes foram criados.
+
 ## Reproduzir a infraestrutura de um ambiente
 
 1. Crie um bucket S3 de propósito geral com nome único. Mantenha **Block all public access** habilitado e **Object Ownership** em **Bucket owner enforced**.

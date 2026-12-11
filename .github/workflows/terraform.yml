@@ -1,0 +1,112 @@
+name: Terraform
+
+on:
+  push:
+    branches: [feature/terraform]
+    paths:
+      - 'devops/terraform/**'
+      - '.github/workflows/terraform.yml'
+  pull_request:
+    paths:
+      - 'devops/terraform/**'
+      - '.github/workflows/terraform.yml'
+  schedule:
+    - cron: '37 10 * * 1'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Tipo de plano de Dev
+        required: true
+        type: choice
+        options: [import, drift]
+
+permissions:
+  contents: read
+
+env:
+  TF_IN_AUTOMATION: 'true'
+  TF_INPUT: 'false'
+  TERRAFORM_VERSION: '1.14.9'
+
+jobs:
+  validate:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+      - name: Conferir formatação
+        run: |
+          terraform fmt -check -recursive devops/terraform
+          for file in devops/terraform/environments/*/*.example; do
+            terraform fmt -check - < "$file"
+          done
+      - name: Validar Dev e Prod sem acessar a AWS
+        run: |
+          for environment in dev prod; do
+            directory="devops/terraform/environments/$environment"
+            terraform -chdir="$directory" init -backend=false -lockfile=readonly -no-color
+            terraform -chdir="$directory" validate -no-color
+          done
+
+  plan-dev:
+    # O ambiente protegido deve limitar a branch padrão e a role só concede leitura.
+    if: >-
+      github.ref_name == github.event.repository.default_branch &&
+      ((github.event_name == 'workflow_dispatch' && vars.TF_DEV_PLAN_ENABLED == 'true') ||
+       (github.event_name == 'schedule' && vars.TF_DEV_DRIFT_ENABLED == 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: terraform-dev-plan
+    concurrency:
+      group: terraform-dev-state
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TF_VAR_aws_account_id: ${{ vars.TF_AWS_ACCOUNT_ID }}
+      TF_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+      MODE: ${{ inputs.mode || 'drift' }}
+    defaults:
+      run:
+        working-directory: devops/terraform/environments/dev
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708 # v5
+        with:
+          role-to-assume: ${{ vars.TF_DEV_PLAN_ROLE_ARN }}
+          allowed-account-ids: ${{ vars.TF_AWS_ACCOUNT_ID }}
+          aws-region: us-east-1
+      - name: Gerar e verificar plano de Dev
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${TF_BUCKET:?Configure TF_STATE_BUCKET}" "${TF_VAR_aws_account_id:?Configure TF_AWS_ACCOUNT_ID}"
+          umask 077
+          plan_dir="$(mktemp -d)"
+          trap 'rm -rf -- "$plan_dir"' EXIT
+          cp backend.tf.example backend.tf
+          if ! terraform init -lockfile=readonly -backend-config="bucket=$TF_BUCKET" -backend-config="key=equipe8/dev/terraform.tfstate" -backend-config="region=us-east-1" -backend-config="encrypt=true" -backend-config="use_lockfile=true" -no-color >"$plan_dir/init.log" 2>&1; then
+            echo "::error::Falha ao inicializar o state de Dev."
+            exit 1
+          fi
+          status=0
+          terraform plan -lock-timeout=60s -detailed-exitcode -out="$plan_dir/dev.tfplan" -no-color >"$plan_dir/plan.log" 2>&1 || status=$?
+          if [[ "$status" != 0 && "$status" != 2 ]]; then
+            echo "::error::Falha ao gerar o plano de Dev. Reproduza em uma sessão restrita."
+            exit 1
+          fi
+          terraform show -json "$plan_dir/dev.tfplan" | python3 ../../check-dev-plan.py "$MODE"
