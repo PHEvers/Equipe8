@@ -1,13 +1,15 @@
 # DevOps | Radar de Iniciativas
 
-Este guia registra a execução local, a validação dos PRs e o deploy do Angular da Equipe 8 em **Amazon S3 + CloudFront**.
+Este guia registra a execução local, a validação dos PRs e o deploy do Radar da Equipe 8 na AWS.
 
 ## Ambientes
 
-| Ambiente | Branch | Build Angular | URL HTTPS |
-| --- | --- | --- | --- |
-| Dev | `dev` | `development`, sem source maps no deploy | [Abrir Dev](https://d33qf9ypp0f32m.cloudfront.net/) |
-| Produção | `main` | `production`, com hash nos arquivos | [Abrir Produção](https://d2yrtje8uw8udx.cloudfront.net/) |
+| Ambiente | Branch | Radar Flutter | Angular | Saúde da API Dart |
+| --- | --- | --- | --- | --- |
+| Dev | `dev` | [Radar Flutter Dev](https://d33qf9ypp0f32m.cloudfront.net/flutter/index.html) | [Angular Dev](https://d33qf9ypp0f32m.cloudfront.net/) | [Health check Dev](https://d33qf9ypp0f32m.cloudfront.net/health) |
+| Produção | `main` | [Radar Flutter Produção](https://d2yrtje8uw8udx.cloudfront.net/flutter/index.html) | [Angular Produção](https://d2yrtje8uw8udx.cloudfront.net/) | [Health check Produção](https://d2yrtje8uw8udx.cloudfront.net/health) |
+
+O Angular usa `development` sem source maps em Dev e `production` com hash nos arquivos em Produção.
 
 | Ambiente | Bucket S3 (`us-east-1`) | Distribuição CloudFront | ID da distribuição |
 | --- | --- | --- | --- |
@@ -16,7 +18,7 @@ Este guia registra a execução local, a validação dos PRs e o deploy do Angul
 
 O GitHub Actions compila o Angular e disponibiliza o conteúdo de `front/dist/radar/browser/` em um ZIP. Na publicação manual, os arquivos vão para a raiz do bucket correspondente. Cada distribuição CloudFront entrega o frontend por HTTPS e lê o bucket privado via OAC (*Origin Access Control*). O objeto raiz de ambas é `index.html`.
 
-As URLs servem a página inicial de teste do Radar. O ambiente deve aparecer como **Dev** ou **Produção**, conforme a URL.
+A raiz da distribuição serve o Angular. O Flutter Web fica em `/flutter/index.html`. O CloudFront encaminha `/health` e `/v1/*` para a API Dart, que roda em EC2. Em Produção, a EC2 é uma origem privada, sem IP público.
 
 ## Rodar localmente
 
@@ -27,7 +29,7 @@ docker compose -f devops/compose.yaml config --quiet
 docker compose -f devops/compose.yaml up --no-deps frontend
 ```
 
-Abra http://localhost:4200. O Compose também define o serviço Java/Maven em `back/` e um proxy Angular para `/api/`. Rode os dois serviços juntos quando houver uma aplicação Spring Boot em `back/`. O S3 e o CloudFront hospedam o Angular. A API terá execução e publicação próprias.
+Abra http://localhost:4200. O Compose também define o serviço Java/Maven em `back/` e um proxy Angular para `/api/`. Rode os dois serviços juntos quando houver uma aplicação Spring Boot em `back/`. O ambiente local do Flutter e da API Dart está detalhado no [guia do Flutter](../front/flutter/README.md).
 
 ## Reproduzir a infraestrutura de um ambiente
 
