@@ -22,7 +22,8 @@ O **Radar de Iniciativas** reúne dados fictícios de diferentes unidades de neg
 | Componente | Tecnologia | Uso previsto |
 | --- | --- | --- |
 | Backend | Java 25 e Spring Boot 4.1.1 | API REST e sincronização das fontes simuladas |
-| Frontend | Angular 22 | Tabela executiva e quadro por unidade |
+| Frontend web | Angular 22 | Tabela executiva e quadro por unidade |
+| Aplicativo | Flutter 3.44 e Dart | Cliente Android com API Dart para testes em Dev |
 | Ambiente de desenvolvimento | Docker Compose, JDK 25 e Node.js 24 LTS | Execução em contêineres e validação na CI |
 | Integração contínua | GitHub Actions | Validação de PRs para `dev` e `main` e geração do ZIP Angular após push |
 
@@ -31,6 +32,7 @@ O **Radar de Iniciativas** reúne dados fictícios de diferentes unidades de neg
 | Pasta | Conteúdo |
 | --- | --- |
 | `front/` | Frontend Angular e versão do Node.js |
+| `front/flutter/` | Workspace Flutter com aplicativo, API Dart e pacote compartilhado |
 | `back/` | Backend Spring Boot e versão do Java |
 | `devops/` | Docker Compose, proxy de desenvolvimento e scripts de validação |
 
@@ -68,6 +70,12 @@ docker compose -f devops/compose.yaml up
 ### Validação sem Docker
 
 Se você estiver usando ferramentas instaladas no WSL ou Linux, selecione o JDK 25 e, se usa nvm, rode `nvm install` e `nvm use` dentro de `front/`. Na raiz do clone, confira as versões com `bash devops/scripts/check-environment.sh`.
+
+## Desenvolver com Flutter
+
+Siga o [guia do Flutter](front/flutter/README.md) para instalar as dependências, subir a API Dart e testar no Chrome ou no emulador Android. A API Dart usa a porta `8080` por padrão, a mesma do Spring Boot no Compose. Rode uma por vez nessa porta.
+
+O workflow **Flutter CI** valida o aplicativo e roda os testes dos pacotes Dart. O fluxo de build e publicação do Angular segue descrito abaixo.
 
 ## Deploy na AWS
 

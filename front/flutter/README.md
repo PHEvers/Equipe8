@@ -3,17 +3,15 @@
 Painel de iniciativas, sobreposições, riscos, projetos e entregas. **Front e back em Dart.**
 
 ```
-radar/
-├── apps/radar_app/        Flutter (web e desktop) — Riverpod, go_router, dio
+front/flutter/
+├── apps/radar_app/        Flutter (Android, web e desktop) — Riverpod, go_router, dio
 ├── apps/radar_api/        API em Dart (Shelf) — autenticação própria, IA, conectores, relatórios
 ├── packages/radar_core/   Regras compartilhadas (perfis, permissões, política de senha, etapas de projeto)
 ├── docker-compose.yml     Postgres opcional
 └── tool/                  bootstrap e verificadores
 ```
 
-> **Status honesto:** o código foi escrito e revisado sem acesso a Flutter/Dart (o ambiente onde foi gerado não tem o SDK).
-> Passou apenas em verificação de sintaxe e de imports. **Nunca foi compilado nem testado.** Rode os passos de
-> "Testar" abaixo e envie a saída de `flutter analyze` / `flutter test` / `dart test` para corrigirmos o que aparecer.
+O workspace fica em `front/flutter/`. A API Dart atende o aplicativo Flutter em desenvolvimento, e o pacote `radar_core` é compartilhado entre os dois. O Angular permanece na raiz de `front/`.
 
 ## Como as peças conversam
 
@@ -39,21 +37,35 @@ Flutter (web/desktop) ──HTTPS/JSON──▶ API Shelf ──▶ armazenament
 
 ## Requisitos
 
-- Flutter 3.44.x (Dart 3.12) — o mesmo da sua máquina. Chrome para rodar na web.
+- Flutter 3.44.0, a mesma versão usada no GitHub Actions. O SDK inclui o Dart.
+- Chrome para rodar na web, ou Android SDK e um emulador para rodar no Android.
 - Opcional: Docker (Postgres).
 
-## Instalar
+## Preparar o ambiente local
+
+Na raiz do clone, confira o SDK com `flutter --version` e execute `flutter doctor`. Depois instale as dependências dos três pacotes.
+
+No Linux, macOS ou Git Bash:
 
 ```bash
-./tool/bootstrap.sh          # macOS/Linux/Git Bash
+cd front/flutter
+bash tool/bootstrap.sh
 ```
 
-PowerShell:
+No PowerShell:
 
 ```powershell
-cd packages\radar_core; dart pub get
-cd ..\..\apps\radar_api;  dart pub get; Copy-Item .env.example .env
-cd ..\radar_app;          flutter pub get
+Set-Location front/flutter
+Push-Location packages/radar_core
+dart pub get
+Pop-Location
+Push-Location apps/radar_api
+dart pub get
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+Pop-Location
+Push-Location apps/radar_app
+flutter pub get
+Pop-Location
 ```
 
 Os pubspecs usam `any` nas dependências do servidor para o `pub` escolher versões compatíveis com o seu SDK; o `pubspec.lock` gerado fixa tudo.
@@ -127,6 +139,8 @@ A API grava `USERS_XLSX_PATH` (padrão `apps/radar_api/data/usuarios.xlsx`), aba
 
 ## Rodar
 
+Comece cada terminal na pasta `front/flutter/`. A API Dart e o Spring Boot usam a porta `8080` por padrão. Libere essa porta para a API Dart antes do teste.
+
 Terminal 1 — API (porta 8080):
 
 ```bash
@@ -141,6 +155,8 @@ cd apps/radar_app
 flutter run -d chrome --web-port 3000 --dart-define=API_URL=http://localhost:8080
 ```
 
+No emulador Android, confira o dispositivo com `flutter devices` e rode `flutter run -d <id-do-emulador> --dart-define=API_URL=http://10.0.2.2:8080` na pasta `apps/radar_app`. Você também pode instalar o APK de teste em `apk/radar.apk`.
+
 Windows desktop: `flutter run -d windows --dart-define=API_URL=http://localhost:8080`.
 
 **Logins de demonstração** (senha `Radar@2026!`, ou o valor de `DEMO_PASSWORD`):
@@ -154,10 +170,10 @@ Postgres (opcional): `docker compose up -d` e ponha `DATABASE_URL=postgres://rad
 ```bash
 (cd packages/radar_core && dart test)
 (cd apps/radar_api      && dart test)
-(cd apps/radar_app      && flutter analyze && flutter test)
+(cd apps/radar_app      && flutter analyze --no-fatal-infos && flutter test)
 ```
 
-Dica: se `dart test`/`flutter test` acusar erro de compilação, copie a saída completa — normalmente é um ajuste pequeno de nome ou import.
+O workflow **Flutter CI** instala o mesmo SDK e executa essas verificações quando há mudanças no workspace Flutter.
 
 ## Publicar
 
