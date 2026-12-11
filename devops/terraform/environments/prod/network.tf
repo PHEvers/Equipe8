@@ -26,7 +26,6 @@ variable "prod_network" {
       gateway        = map(string)
       route_table    = map(string)
       security_group = map(string)
-      vpc_origin     = map(string)
     })
   })
 }
@@ -152,8 +151,6 @@ resource "aws_instance" "api" {
 }
 
 resource "aws_cloudfront_vpc_origin" "api" {
-  tags = var.prod_network.tags.vpc_origin
-
   vpc_origin_endpoint_config {
     arn                    = aws_instance.api.arn
     name                   = var.prod_network.vpc_origin_name
