@@ -1,0 +1,10 @@
+name: radar_core
+description: Regras e modelos compartilhados entre o app e a API do Radar.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.10.0
+dev_dependencies:
+  lints: ^6.1.0
+  test: ^1.34.0
