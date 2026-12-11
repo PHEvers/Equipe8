@@ -12,9 +12,15 @@ EXPECTED_IMPORTS = {
 }
 
 
+EXPECTED_EDGE_IMPORTS = {
+    "aws_cloudfront_distribution.site": "E2CY6G066HVH33",
+    "aws_s3_bucket_policy.site": "equipe8-radar-dev-phevers-2026",
+}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("import", "drift"))
+    parser.add_argument("mode", choices=("import", "import-edge", "drift"))
     args = parser.parse_args()
     plan = json.load(sys.stdin)
 
@@ -33,8 +39,12 @@ def main():
     if plan.get("resource_drift"):
         sys.exit("Plano rejeitado: há divergência detectada no refresh.")
 
-    if args.mode == "import":
-        if imports != EXPECTED_IMPORTS:
+    expected_by_mode = {
+        "import": EXPECTED_IMPORTS,
+        "import-edge": EXPECTED_EDGE_IMPORTS,
+    }
+    if args.mode in expected_by_mode:
+        if imports != expected_by_mode[args.mode]:
             sys.exit("Plano rejeitado: as importações diferem do lote Dev aprovado para revisão.")
         print(f"Plano de Dev: {len(imports)} importações esperadas e zero mutações de recursos.")
     elif imports or any(
