@@ -1,89 +1,193 @@
-# Equipe 8
+# GMUD — Sistema de Gerenciamento de Mudanças
 
-Repositório da Equipe 8 para o Hackathon de DevOps do +Dev2Blu.
+[![GMUD CI/CD](https://github.com/maratona-dev/maratona-final/actions/workflows/docker-publish.yml/badge.svg)](https://github.com/maratona-dev/maratona-final/actions/workflows/docker-publish.yml)
 
-## Integrantes
+## Acesso à aplicação
 
-| Integrante | Área |
-| --- | --- |
-| Matheus Arevalo Esteves | Java |
-| Gabriel de Souza Pereira | C# |
-| Kauã Rodrigo Vingla França | Flutter |
-| Henrique Fragoso Fagundes | C# |
-| Pedro Henrique Evers | DevOps |
-| Loester Botelho | Java |
+**Swagger UI**
 
-## Projeto
+http://localhost:8080/swagger-ui/index.html
 
-O **Radar de Iniciativas** reúne dados fictícios de diferentes unidades de negócio em um painel web. A visão executiva permite acompanhar iniciativas, prazos, bloqueios e possíveis sobreposições.
+**Usuários padrão**
 
-## Tecnologias
+| Perfil | Usuário | Senha |
+|---|---|---|
+| Administrador | `admin` | `Admin@123` |
+| Gestor | `gestor` | `Admin@123` |
+| Usuário | `user` | `Admin@123` |
 
-| Componente | Tecnologia | Uso previsto |
-| --- | --- | --- |
-| Backend | Java 25 e Spring Boot 4.1.1 | API REST e sincronização das fontes simuladas |
-| Frontend web | Angular 22 | Tabela executiva e quadro por unidade |
-| Aplicativo | Flutter 3.44 e Dart | Cliente Android com API Dart para testes em Dev |
-| Ambiente de desenvolvimento | Docker Compose, JDK 25 e Node.js 24 LTS | Execução em contêineres e validação na CI |
-| Integração contínua | GitHub Actions | Validação de PRs para `dev` e `main` e geração do ZIP Angular após push |
+> **Atenção:** As credenciais acima são destinadas ao ambiente de desenvolvimento. Altere-as antes de utilizar o sistema em produção.
 
-## Estrutura do repositório
+## Pré-requisitos
 
-| Pasta | Conteúdo |
-| --- | --- |
-| `front/` | Frontend Angular e versão do Node.js |
-| `front/flutter/` | Workspace Flutter com aplicativo, API Dart e pacote compartilhado |
-| `back/` | Backend Spring Boot e versão do Java |
-| `devops/` | Docker Compose, proxy de desenvolvimento e scripts de validação |
+- Docker
+- Docker Compose
+- Git
 
-Os workflows do GitHub Actions ficam em `.github/workflows/`.
+Para execução local sem Docker:
+- Java 25
+- Maven
 
-## Preparar com Docker Compose
+## Configuração do ambiente
 
-No Windows, inicie o Docker Desktop e habilite a integração com sua distribuição WSL. Na raiz do clone, confira o Docker e valide os dois contêineres.
+Copie o arquivo de exemplo:
 
 ```bash
-docker info
-docker compose -f devops/compose.yaml config --quiet
-docker compose -f devops/compose.yaml run --rm --no-deps -T --workdir /workspace backend mvn --version
-docker compose -f devops/compose.yaml run --rm --no-deps -T --workdir /workspace frontend node --version
+cp .env.example .env
 ```
 
-Os comandos acima conferem o ambiente antes da integração do código da aplicação. O Compose espera um projeto Spring Boot com Maven em `back/` e um projeto Angular CLI em `front/`, com `package-lock.json` e um script `npm start` que execute `ng serve`. Se o time usar outras pastas, defina `BACKEND_DIR` e `FRONTEND_DIR` com caminhos relativos à raiz do repositório.
+Edite o arquivo `.env` e configure as variáveis necessárias para o ambiente de execução.
 
-Para rodar o Hello World do Angular enquanto o backend está em desenvolvimento, suba só o frontend.
+> **Importante:** Não compartilhe o arquivo `.env` nem o envie para o GitHub. Ele pode conter senhas, tokens e outras informações sensíveis.
+
+## Executando com Docker Compose
+
+Inicie a aplicação:
 
 ```bash
-docker compose -f devops/compose.yaml up --no-deps frontend
+docker compose up -d
 ```
 
-Quando os dois projetos estiverem nessas pastas, suba os serviços.
+Verifique o status dos containers:
 
 ```bash
-docker compose -f devops/compose.yaml up
+docker compose ps
 ```
 
-- Painel em http://localhost:4200
-- API em http://localhost:8080. No Angular, use caminhos relativos como `/api/initiatives`. O proxy de desenvolvimento encaminha essas chamadas ao backend.
-- Para encerrar e remover os contêineres do projeto, use `docker compose -f devops/compose.yaml down`.
+Acompanhe os logs em tempo real:
 
-### Validação sem Docker
+```bash
+docker compose logs -f
+```
 
-Se você estiver usando ferramentas instaladas no WSL ou Linux, selecione o JDK 25 e, se usa nvm, rode `nvm install` e `nvm use` dentro de `front/`. Na raiz do clone, confira as versões com `bash devops/scripts/check-environment.sh`.
+A aplicação estará disponível conforme as portas configuradas no `docker-compose.yml`.
 
-## Desenvolver com Flutter
+## Gerenciamento dos containers
 
-Siga o [guia do Flutter](front/flutter/README.md) para instalar as dependências, subir a API Dart e testar no Chrome ou no emulador Android. A API Dart usa a porta `8080` por padrão, a mesma do Spring Boot no Compose. Rode uma por vez nessa porta.
+| Comando | Descrição |
+|---|---|
+| `docker compose up -d` | Inicia os containers em segundo plano. |
+| `docker compose ps` | Lista os containers e seus status. |
+| `docker compose logs` | Exibe os logs dos containers. |
+| `docker compose logs -f` | Acompanha os logs em tempo real. |
+| `docker compose stop` | Para os containers sem removê-los. |
+| `docker compose start` | Inicia containers anteriormente parados. |
+| `docker compose restart` | Reinicia os containers. |
+| `docker compose down` | Para e remove os containers e a rede do projeto. |
 
-O workflow **Flutter CI** valida o aplicativo e roda os testes dos pacotes Dart. O fluxo de build e publicação do Angular segue descrito abaixo.
+> **Atenção:** `docker compose down -v` também remove os volumes associados. Utilize com cuidado, pois isso pode apagar os dados persistidos.
 
-## Deploy na AWS
+## Banco de dados PostgreSQL
 
-Use **Radar Flutter** para abrir a tela de login. A raiz de cada ambiente serve a página Angular. O endpoint `/health` verifica a disponibilidade da API Dart.
+### Acessando o banco
 
-| Ambiente | Branch | Radar Flutter | Angular | Saúde da API Dart |
-| --- | --- | --- | --- | --- |
-| Dev | `dev` | [Radar Flutter Dev](https://d33qf9ypp0f32m.cloudfront.net/flutter/index.html) | [Angular Dev](https://d33qf9ypp0f32m.cloudfront.net/) | [Health check Dev](https://d33qf9ypp0f32m.cloudfront.net/health) |
-| Produção | `main` | [Radar Flutter Produção](https://d2yrtje8uw8udx.cloudfront.net/flutter/index.html) | [Angular Produção](https://d2yrtje8uw8udx.cloudfront.net/) | [Health check Produção](https://d2yrtje8uw8udx.cloudfront.net/health) |
+Para verificar se o PostgreSQL está disponível:
 
-Cada push em `dev` ou `main` gera um ZIP no GitHub Actions. A publicação do Angular é manual e usa um bucket S3 privado por ambiente, servido por CloudFront com HTTPS e OAC. Consulte o [guia de DevOps](devops/README.md) para ver os recursos da AWS, publicar uma versão e validar o ambiente.
+```bash
+docker compose exec postgres pg_isready -U postgres -d gmud
+```
+
+Para acessar o terminal do PostgreSQL:
+
+```bash
+docker compose exec postgres psql -U postgres -d gmud
+```
+
+### Consultas úteis
+
+```sql
+-- Verificar banco, usuário e versão
+SELECT current_database(), current_user, version();
+
+-- Listar tabelas
+\dt
+
+-- Listar schemas
+\dn
+
+-- Verificar tamanho do banco
+SELECT pg_size_pretty(pg_database_size('gmud'));
+
+-- Sair do terminal
+\q
+```
+
+### Reinicialização do banco
+
+Para recriar o banco manualmente, conecte-se primeiro ao banco `postgres`:
+
+```sql
+\c postgres
+
+DROP DATABASE gmud;
+CREATE DATABASE gmud;
+```
+
+> **Atenção:** Essa operação apaga os dados do banco `gmud`. Execute somente quando necessário.
+
+## Executando localmente com Maven
+
+Para executar a aplicação sem Docker:
+
+```bash
+mvn spring-boot:run
+```
+
+Para gerar o pacote:
+
+```bash
+mvn clean package
+```
+
+## Testes e cobertura de código
+
+Executar os testes:
+
+```bash
+mvn test
+```
+
+Executar a validação completa do projeto:
+
+```bash
+mvn verify
+```
+
+Gerar o relatório de cobertura JaCoCo:
+
+```bash
+mvn jacoco:report
+```
+
+Após a geração, o relatório HTML estará disponível em:
+
+```text
+target/site/jacoco/index.html
+```
+
+No Windows, abra o relatório com:
+
+```powershell
+Start-Process target\site\jacoco\index.html
+```
+
+Gerar o pacote sem executar os testes:
+
+```bash
+mvn clean package -DskipTests
+```
+
+## Encerrando a aplicação
+
+Para parar e remover os containers:
+
+```bash
+docker compose down
+```
+
+Os volumes persistentes são preservados, salvo quando removidos explicitamente.
+
+---
+
+**Projeto:** GMUD  
+**Repositório:** https://github.com/maratona-dev/maratona-final

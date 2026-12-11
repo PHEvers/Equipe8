@@ -38,7 +38,7 @@ public class AuditLog {
     @Column(name = "response_status")
     private Integer responseStatus;
 
-    @Column(name = "ip_address", columnDefinition = "inet")
+    @Column(name = "ip_address", length = 45)
     private String ipAddress;
 
     @Column(name = "user_agent", length = 1000)
