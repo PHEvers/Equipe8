@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="pt-PT" data-bs-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GMUD — Grid de Projetos</title>
+
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+    crossorigin="anonymous"
+  />
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+    rel="stylesheet"
+  />
+
+  <style>
+    :root,
+    [data-bs-theme="light"] {
+      --gmud-primary: #1d4ed8;
+      --gmud-primary-soft: rgba(29, 78, 216, 0.1);
+      --gmud-bg-app: #f4f6fa;
+      --gmud-bg-surface: #ffffff;
+      --gmud-bg-sidebar: #ffffff;
+      --gmud-border: #e2e8f0;
+      --gmud-text-muted: #64748b;
+      --gmud-sidebar-width: 264px;
+    }
+
+    [data-bs-theme="dark"] {
+      --gmud-primary: #60a5fa;
+      --gmud-primary-soft: rgba(96, 165, 250, 0.14);
+      --gmud-bg-app: #0b1120;
+      --gmud-bg-surface: #111827;
+      --gmud-bg-sidebar: #0f172a;
+      --gmud-border: #1e293b;
+      --gmud-text-muted: #94a3b8;
+      --gmud-sidebar-width: 264px;
+    }
+
+    body {
+      background-color: var(--gmud-bg-app);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      overflow-x: hidden;
+    }
+
+    .gmud-shell {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    .gmud-sidebar-desktop {
+      width: var(--gmud-sidebar-width);
+      flex-shrink: 0;
+      background-color: var(--gmud-bg-sidebar);
+      border-right: 1px solid var(--gmud-border);
+      display: none;
+      flex-direction: column;
+    }
+
+    @media (min-width: 992px) {
+      .gmud-sidebar-desktop {
+        display: flex;
+      }
+    }
+
+    .gmud-main-wrapper {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .gmud-topbar {
+      background-color: var(--gmud-bg-surface);
+      border-bottom: 1px solid var(--gmud-border);
+      position: sticky;
+      top: 0;
+      z-index: 1020;
+    }
+
+    .gmud-card {
+      background-color: var(--gmud-bg-surface);
+      border: 1px solid var(--gmud-border);
+      border-radius: 0.75rem;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+
+    .gmud-brand-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 0.5rem;
+      background: var(--gmud-primary);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .gmud-nav-link {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0.55rem 0.75rem;
+      border-radius: 0.5rem;
+      color: inherit;
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 500;
+      margin-bottom: 0.15rem;
+    }
+
+    .gmud-nav-link:hover,
+    .gmud-nav-link.active {
+      background-color: var(--gmud-primary-soft);
+      color: var(--gmud-primary);
+      font-weight: 600;
+    }
+
+    .gmud-sort-btn {
+      background: transparent;
+      border: 0;
+      padding: 0;
+      color: inherit;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      cursor: pointer;
+    }
+
+    .gmud-progress {
+      height: 7px;
+      min-width: 72px;
+    }
+
+    .gmud-footer {
+      border-top: 1px solid var(--gmud-border);
+      background-color: var(--gmud-bg-surface);
+      color: var(--gmud-text-muted);
+      font-size: 0.82rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="gmud-shell">
+    <!-- Sidebar Desktop -->
+    <aside class="gmud-sidebar-desktop">
+      <div class="p-3 border-bottom d-flex align-items-center gap-2" style="border-color: var(--gmud-border) !important;">
+        <span class="gmud-brand-badge">G</span>
+        <div>
+          <div class="fw-bold lh-1">GMUD</div>
+          <small class="text-body-secondary">Gestão &amp; Governança</small>
+        </div>
+      </div>
+      <div id="sidebarMenuDesktop" class="p-2 flex-grow-1 overflow-auto"></div>
+      <div class="p-3 border-top small text-body-secondary" style="border-color: var(--gmud-border) !important;">
+        <div>2FA / MFA: <span class="badge text-bg-success">Ativo</span></div>
+        <div class="mt-1">Escopo: <strong id="sidebarScopeLabel">—</strong></div>
+      </div>
+    </aside>
+
+    <!-- Offcanvas Mobile -->
+    <div class="offcanvas offcanvas-start d-lg-none" tabindex="-1" id="mobileSidebar" aria-labelledby="mobileSidebarLabel">
+      <div class="offcanvas-header border-bottom">
+        <div class="d-flex align-items-center gap-2" id="mobileSidebarLabel">
+          <span class="gmud-brand-badge">G</span>
+          <span class="fw-bold">GMUD</span>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fechar"></button>
+      </div>
+      <div id="sidebarMenuMobile" class="offcanvas-body p-2"></div>
+    </div>
+
+    <!-- Main -->
+    <div class="gmud-main-wrapper">
+      <header class="gmud-topbar px-3 px-lg-4 py-2 d-flex align-items-center justify-content-between gap-2">
+        <div class="d-flex align-items-center gap-2">
+          <button
+            class="btn btn-outline-secondary btn-sm d-lg-none"
+            type="button"
+            data-bs-toggle="offcanvas"
+            data-bs-target="#mobileSidebar"
+            aria-label="Abrir menu"
+          >
+            <i class="bi bi-list fs-5"></i>
+          </button>
+          <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-0 small">
+              <li class="breadcrumb-item"><a href="#" class="text-decoration-none" onclick="event.preventDefault()">GMUD</a></li>
+              <li class="breadcrumb-item"><a href="#" class="text-decoration-none" onclick="event.preventDefault()">Dashboard</a></li>
+              <li class="breadcrumb-item active" aria-current="page">Grid de Projetos</li>
+            </ol>
+          </nav>
+        </div>
+
+        <div class="d-flex align-items-center flex-wrap gap-2">
+          <div class="input-group input-group-sm" style="width: auto;">
+            <span class="input-group-text"><i class="bi bi-shield-lock"></i></span>
+            <select id="profileSelect" class="form-select" aria-label="Perfil de demonstração">
+              <option value="admin">Admin (Todas as Unidades)</option>
+              <option value="gestor_blu">Gestor — Blumenau (UG 1)</option>
+              <option value="gestor_sp">Gestor — São Paulo (UG 2)</option>
+            </select>
+          </div>
+
+          <button id="themeToggleBtn" type="button" class="btn btn-outline-secondary btn-sm" title="Alternar tema">
+            <i id="themeIcon" class="bi bi-moon-stars"></i>
+            <span id="themeLabel" class="d-none d-sm-inline ms-1">Dark</span>
+          </button>
+
+          <div class="d-flex align-items-center gap-2 ps-2 border-start">
+            <div class="text-end d-none d-md-block lh-1">
+              <div id="userNameLabel" class="fw-semibold small">Administrator</div>
+              <small id="userRoleLabel" class="text-body-secondary">ROLE_ADMIN</small>
+            </div>
+            <span class="badge text-bg-primary rounded-pill" id="userAvatarBadge">AD</span>
+          </div>
+        </div>
+      </header>
+
+      <main class="container-fluid p-3 p-lg-4 flex-grow-1">
+        <!-- Cabeçalho da Grid -->
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+          <div>
+            <h1 class="h4 fw-bold mb-1">Grid de Projetos</h1>
+            <p class="text-body-secondary small mb-0">
+              Consulta, filtragem, criação e manutenção de projetos por unidade de negócio.
+            </p>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <span id="activeScopeBadge" class="badge text-bg-primary-subtle text-primary border border-primary-subtle px-3 py-2">
+              Escopo: Todas as Unidades
+            </span>
+            <button id="btnNewProject" type="button" class="btn btn-primary btn-sm">
+              <i class="bi bi-plus-lg me-1"></i>Novo
+            </button>
+          </div>
+        </div>
+
+        <!-- Pesquisa Geral + Filtros Avançados -->
+        <section class="gmud-card p-3 mb-3">
+          <div class="row g-3">
+            <div class="col-12 col-lg-4">
+              <label for="searchInput" class="form-label small fw-semibold mb-1">Pesquisa geral</label>
+              <div class="input-group input-group-sm">
+                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                <input
+                  id="searchInput"
+                  type="text"
+                  class="form-control"
+                  placeholder="Buscar por código, nome, cliente ou gestor..."
+                />
+                <button id="clearSearchBtn" type="button" class="btn btn-outline-secondary" title="Limpar pesquisa">
+                  <i class="bi bi-x-lg"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="col-12 col-sm-6 col-lg-3">
+              <label for="unitFilter" class="form-label small fw-semibold mb-1">Unidade de negócio</label>
+              <select id="unitFilter" class="form-select form-select-sm"></select>
+            </div>
+
+            <div class="col-12 col-sm-6 col-lg-2">
+              <label for="statusFilter" class="form-label small fw-semibold mb-1">Status</label>
+              <select id="statusFilter" class="form-select form-select-sm">
+                <option value="">Todos</option>
+                <option value="PLANEJADO">PLANEJADO</option>
+                <option value="EM_ANDAMENTO">EM_ANDAMENTO</option>
+                <option value="PAUSADO">PAUSADO</option>
+                <option value="CONCLUIDO">CONCLUIDO</option>
+                <option value="CANCELADO">CANCELADO</option>
+              </select>
+            </div>
+
+            <div class="col-12 col-sm-6 col-lg-3">
+              <label for="priorityFilter" class="form-label small fw-semibold mb-1">Prioridade / Risco</label>
+              <select id="priorityFilter" class="form-select form-select-sm">
+                <option value="">Todas as prioridades</option>
+                <option value="CRITICA">CRITICA</option>
+                <option value="ALTA">ALTA</option>
+                <option value="MEDIA">MEDIA</option>
+                <option value="BAIXA">BAIXA</option>
+                <option value="RISK_ONLY">Somente em risco</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-3 border-top" style="border-color: var(--gmud-border) !important;">
+            <div id="activeFiltersSummary" class="d-flex flex-wrap align-items-center gap-1 small text-body-secondary">
+              Nenhum filtro avançado ativo.
+            </div>
+            <div class="d-flex gap-2">
+              <button id="applyFiltersBtn" type="button" class="btn btn-primary btn-sm">
+                <i class="bi bi-funnel me-1"></i>Filtrar
+              </button>
+              <button id="clearFiltersBtn" type="button" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-eraser me-1"></i>Limpar filtros
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tabela Bootstrap -->
+        <section class="gmud-card overflow-hidden">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+              <thead class="table-light" style="--bs-table-bg: transparent;">
+                <tr>
+                  <th style="width: 115px;">
+                    <button type="button" class="gmud-sort-btn" data-sort="codigo">
+                      Código <i class="bi bi-arrow-down-up"></i>
+                    </button>
+                  </th>
+                  <th>
+                    <button type="button" class="gmud-sort-btn" data-sort="nome">
+                      Projeto <i class="bi bi-arrow-down-up"></i>
+                    </button>
+                  </th>
+                  <th>Unidade</th>
+                  <th>Cliente</th>
+                  <th>Gestor</th>
+                  <th>Status</th>
+                  <th>Prioridade</th>
+                  <th style="width: 120px;">
+                    <button type="button" class="gmud-sort-btn" data-sort="percentual_conclusao">
+                      Conclusão <i class="bi bi-arrow-down-up"></i>
+                    </button>
+                  </th>
+                  <th class="text-end">
+                    <button type="button" class="gmud-sort-btn" data-sort="orcamento_previsto">
+                      Orçamento <i class="bi bi-arrow-down-up"></i>
+                    </button>
+                  </th>
+                  <th class="text-center" style="width: 110px;">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="projectsTableBody"></tbody>
+            </table>
+          </div>
+
+          <!-- Paginação -->
+          <div class="p-3 border-top d-flex flex-column flex-md-row justify-content-between align-items-center gap-2 small" style="border-color: var(--gmud-border) !important;">
+            <div class="d-flex align-items-center gap-2">
+              <span id="paginationSummary" class="text-body-secondary">Exibindo 0–0 de 0 registros</span>
+              <select id="pageSizeSelect" class="form-select form-select-sm" style="width: auto;" aria-label="Registros por página">
+                <option value="20" selected>20 / pág.</option>
+                <option value="50">50 / pág.</option>
+                <option value="100">100 / pág.</option>
+                <option value="200">200 / pág.</option>
+              </select>
+            </div>
+
+            <nav aria-label="Paginação da Grid de Projetos">
+              <ul class="pagination pagination-sm mb-0" id="paginationControls"></ul>
+            </nav>
+          </div>
+        </section>
+      </main>
+
+      <footer class="gmud-footer px-3 px-lg-4 py-2 d-flex justify-content-between flex-wrap gap-2">
+        <span>GMUD • Grid de Projetos</span>
+        <span>Bootstrap 5.3.9 • Light &amp; Dark Mode</span>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Modal Novo / Editar Projeto -->
+  <div class="modal fade" id="projectModal" tabindex="-1" aria-labelledby="projectModalLabel" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title h6 fw-bold mb-0" id="projectModalLabel">Novo Projeto</h2>
+          <button type="button" class="btn-close" id="projectModalCloseBtn" aria-label="Fechar"></button>
+        </div>
+        <form id="projectForm" novalidate>
+          <div class="modal-body">
+            <input type="hidden" id="projId" />
+            <div class="row g-3">
+              <div class="col-12 col-md-4">
+                <label for="projCodigo" class="form-label small fw-semibold">Código *</label>
+                <input type="text" id="projCodigo" class="form-control form-control-sm" required placeholder="Ex.: PRJ-1105" />
+                <div class="invalid-feedback">Informe o código do projeto.</div>
+              </div>
+
+              <div class="col-12 col-md-8">
+                <label for="projNome" class="form-label small fw-semibold">Nome do Projeto *</label>
+                <input type="text" id="projNome" class="form-control form-control-sm" required placeholder="Nome do projeto" />
+                <div class="invalid-feedback">Informe o nome do projeto.</div>
+              </div>
+
+              <div class="col-12 col-md-6">
+                <label for="projUnidade" class="form-label small fw-semibold">Unidade de Negócio *</label>
+                <select id="projUnidade" class="form-select form-select-sm" required>
+                  <option value="1">Blumenau (UG 1)</option>
+                  <option value="2">São Paulo (UG 2)</option>
+                </select>
+              </div>
+
+              <div class="col-12 col-md-6">
+                <label for="projCliente" class="form-label small fw-semibold">Cliente *</label>
+                <input type="text" id="projCliente" class="form-control form-control-sm" required placeholder="Ex.: Banco Horizonte S.A." />
+                <div class="invalid-feedback">Informe o cliente.</div>
+              </div>
+
+              <div class="col-12 col-md-6">
+                <label for="projGestor" class="form-label small fw-semibold">Gestor *</label>
+                <input type="text" id="projGestor" class="form-control form-control-sm" required placeholder="Ex.: Rafael Almeida" />
+                <div class="invalid-feedback">Informe o gestor responsável.</div>
+              </div>
+
+              <div class="col-12 col-sm-6 col-md-3">
+                <label for="projStatus" class="form-label small fw-semibold">Status *</label>
+                <select id="projStatus" class="form-select form-select-sm">
+                  <option value="PLANEJADO">PLANEJADO</option>
+                  <option value="EM_ANDAMENTO">EM_ANDAMENTO</option>
+                  <option value="PAUSADO">PAUSADO</option>
+                  <option value="CONCLUIDO">CONCLUIDO</option>
+                  <option value="CANCELADO">CANCELADO</option>
+                </select>
+              </div>
+
+              <div class="col-12 col-sm-6 col-md-3">
+                <label for="projPrioridade" class="form-label small fw-semibold">Prioridade *</label>
+                <select id="projPrioridade" class="form-select form-select-sm">
+                  <option value="BAIXA">BAIXA</option>
+                  <option value="MEDIA">MEDIA</option>
+                  <option value="ALTA">ALTA</option>
+                  <option value="CRITICA">CRITICA</option>
+                </select>
+              </div>
+
+              <div class="col-12 col-sm-6 col-md-4">
+                <label for="projConclusao" class="form-label small fw-semibold">Conclusão (%) *</label>
+                <input type="number" id="projConclusao" class="form-control form-control-sm" min="0" max="100" step="1" required />
+                <div class="invalid-feedback">Informe um valor entre 0 e 100.</div>
+              </div>
+
+              <div class="col-12 col-sm-6 col-md-4">
+                <label for="projOrcamento" class="form-label small fw-semibold">Orçamento Previsto (BRL) *</label>
+                <input type="number" id="projOrcamento" class="form-control form-control-sm" min="0" step="100" required />
+                <div class="invalid-feedback">Informe um orçamento válido.</div>
+              </div>
+
+              <div class="col-12 col-md-4 d-flex align-items-end">
+                <div class="form-check mb-1">
+                  <input class="form-check-input" type="checkbox" id="projEmRisco" />
+                  <label class="form-check-label small fw-semibold" for="projEmRisco">
+                    Projeto em risco
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="projectCancelBtn">Cancelar</button>
+            <button type="submit" class="btn btn-primary btn-sm" id="projectSaveBtn">
+              <i class="bi bi-check2 me-1"></i>Guardar
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Confirmação Exclusão -->
+  <div class="modal fade" id="deleteConfirmModal" tabindex="-1" aria-labelledby="deleteConfirmModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title h6 fw-bold mb-0 text-danger" id="deleteConfirmModalLabel">
+            <i class="bi bi-exclamation-octagon me-1"></i>Confirmar exclusão
+          </h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+        </div>
+        <div class="modal-body small">
+          <p class="mb-2">Tens a certeza de que pretendes excluir o projeto abaixo?</p>
+          <div class="p-2 rounded border" style="border-color: var(--gmud-border) !important;">
+            <div><strong>Código:</strong> <span id="deleteProjCode">—</span></div>
+            <div><strong>Nome:</strong> <span id="deleteProjName">—</span></div>
+          </div>
+          <p class="text-body-secondary mt-2 mb-0">
+            Esta ação atualiza a Grid após confirmação e mantém a página atual ou recua caso fique vazia.
+          </p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+          <button type="button" class="btn btn-danger btn-sm" id="confirmDeleteBtn">
+            <i class="bi bi-trash3 me-1"></i>Confirmar exclusão
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast de Feedback -->
+  <div class="toast-container position-fixed bottom-0 end-0 p-3">
+    <div id="feedbackToast" class="toast align-items-center border-0" role="alert" aria-live="assertive" aria-atomic="true">
+      <div class="d-flex">
+        <div id="feedbackToastBody" class="toast-body small">Operação concluída.</div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Fechar"></button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
+  <script>
+    const MENU_ITEMS = [
+      { label: "Dashboard", icon: "bi-speedometer2", active: false, permissions: ["DASHBOARD_LER"] },
+      { label: "Grid de Projetos", icon: "bi-kanban", active: true, permissions: ["PROJETO_LER"] },
+      { label: "Grid de Timesheet", icon: "bi-clock-history", active: false, permissions: ["TIMESHEET_LANCAR"] },
+      { label: "Grid de Riscos & Escopo", icon: "bi-exclamation-triangle", active: false, permissions: ["GOVERNANCA_EXECUTIVA"] },
+      { label: "Grid de Unidades", icon: "bi-building", active: false, permissions: ["ADMIN_GERIR"] },
+      { label: "Grid de Usuários", icon: "bi-people", active: false, permissions: ["ADMIN_GERIR"] }
+    ];
+
+    const PROFILES = {
+      admin: {
+        name: "Administrator",
+        role: "ROLE_ADMIN",
+        avatar: "AD",
+        isAdmin: true,
+        allowedUnits: ["ALL", "1", "2"],
+        defaultUnit: "ALL",
+        permissions: ["DASHBOARD_LER", "PROJETO_LER", "TIMESHEET_LANCAR", "GOVERNANCA_EXECUTIVA", "ADMIN_GERIR"]
+      },
+      gestor_blu: {
+        name: "Rafael Almeida",
+        role: "ROLE_GESTOR",
+        avatar: "RA",
+        isAdmin: false,
+        allowedUnits: ["1"],
+        defaultUnit: "1",
+        permissions: ["DASHBOARD_LER", "PROJETO_LER", "TIMESHEET_LANCAR", "GOVERNANCA_EXECUTIVA"]
+      },
+      gestor_sp: {
+        name: "Marcelo Vieira",
+        role: "ROLE_GESTOR",
+        avatar: "MV",
+        isAdmin: false,
+        allowedUnits: ["2"],
+        defaultUnit: "2",
+        permissions: ["DASHBOARD_LER", "PROJETO_LER", "TIMESHEET_LANCAR", "GOVERNANCA_EXECUTIVA"]
+      }
+    };
+
+    const UNITS = {
+      "1": "Blumenau (UG 1)",
+      "2": "São Paulo (UG 2)"
+    };
+
+    let projects = [
+      { id: 1, codigo: "PRJ-1101", nome: "App Mobile Banking 2.0", unidadeId: "1", cliente: "Banco Horizonte S.A.", gestor: "Rafael Almeida", status: "EM_ANDAMENTO", prioridade: "ALTA", percentual_conclusao: 78, orcamento_previsto: 220000, em_risco: false },
+      { id: 2, codigo: "PRJ-1102", nome: "API Pagamentos Pix", unidadeId: "1", cliente: "Banco Horizonte S.A.", gestor: "Rafael Almeida", status: "EM_ANDAMENTO", prioridade: "ALTA", percentual_conclusao: 65, orcamento_previsto: 176000, em_risco: true },
+      { id: 3, codigo: "PRJ-1201", nome: "E-commerce Omnichannel", unidadeId: "1", cliente: "VarejoMax Comércio Ltda", gestor: "Mariana Ferreira", status: "EM_ANDAMENTO", prioridade: "CRITICA", percentual_conclusao: 70, orcamento_previsto: 140000, em_risco: true },
+      { id: 4, codigo: "PRJ-1202", nome: "Sustentação E-commerce", unidadeId: "1", cliente: "VarejoMax Comércio Ltda", gestor: "Mariana Ferreira", status: "EM_ANDAMENTO", prioridade: "ALTA", percentual_conclusao: 75, orcamento_previsto: 84000, em_risco: false },
+      { id: 5, codigo: "PRJ-1301", nome: "Migração Cloud AWS", unidadeId: "1", cliente: "LogiTrans Transportes Ltda", gestor: "Rafael Almeida", status: "EM_ANDAMENTO", prioridade: "ALTA", percentual_conclusao: 62, orcamento_previsto: 139500, em_risco: false },
+      { id: 6, codigo: "PRJ-1302", nome: "ERP Logístico WMS", unidadeId: "1", cliente: "LogiTrans Transportes Ltda", gestor: "Rafael Almeida", status: "EM_ANDAMENTO", prioridade: "CRITICA", percentual_conclusao: 52, orcamento_previsto: 139500, em_risco: true },
+      { id: 7, codigo: "PRJ-1401", nome: "Plataforma EAD 3.0", unidadeId: "1", cliente: "EducaMais Educação Ltda", gestor: "Ana Silva", status: "EM_ANDAMENTO", prioridade: "MEDIA", percentual_conclusao: 58, orcamento_previsto: 88000, em_risco: false },
+      { id: 8, codigo: "PRJ-1501", nome: "Prontuário Eletrônico", unidadeId: "1", cliente: "SaúdeVida Operadora Ltda", gestor: "Mariana Ferreira", status: "PLANEJADO", prioridade: "MEDIA", percentual_conclusao: 50, orcamento_previsto: 145000, em_risco: false },
+      { id: 9, codigo: "PRJ-2101", nome: "App Mobile Banking 2.0 — UG São Paulo", unidadeId: "2", cliente: "Banco Horizonte S.A.", gestor: "Marcelo Vieira", status: "EM_ANDAMENTO", prioridade: "ALTA", percentual_conclusao: 60, orcamento_previsto: 110000, em_risco: false },
+      { id: 10, codigo: "PRJ-2102", nome: "API Pagamentos Pix — UG São Paulo", unidadeId: "2", cliente: "Banco Horizonte S.A.", gestor: "Marcelo Vieira", status: "EM_ANDAMENTO", prioridade: "ALTA", percentual_conclusao: 54, orcamento_previsto: 90000, em_risco: false },
+      { id: 11, codigo: "PRJ-2103", nome: "E-commerce / Sustentação — UG São Paulo", unidadeId: "2", cliente: "VarejoMax Comércio Ltda", gestor: "Marcelo Vieira", status: "CONCLUIDO", prioridade: "MEDIA", percentual_conclusao: 100, orcamento_previsto: 85000, em_risco: false }
+    ];
+
+    const state = {
+      search: "",
+      unitId: "ALL",
+      status: "",
+      priority: "",
+      page: 1,
+      size: 20,
+      sortField: "codigo",
+      sortDir: "asc",
+      pendingDeleteId: null,
+      formDirty: false
+    };
+
+    let debounceTimer = null;
+    const projectModalEl = document.getElementById("projectModal");
+    const projectModal = new bootstrap.Modal(projectModalEl);
+    const deleteModalEl = document.getElementById("deleteConfirmModal");
+    const deleteModal = new bootstrap.Modal(deleteModalEl);
+    const feedbackToast = new bootstrap.Toast(document.getElementById("feedbackToast"), { delay: 2800 });
+
+    const formatBRL = (val) =>
+      new Intl.NumberFormat("pt-PT", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }).format(val);
+
+    function showFeedback(message, variant = "success") {
+      const el = document.getElementById("feedbackToast");
+      el.className = `toast align-items-center border-0 text-bg-${variant}`;
+      document.getElementById("feedbackToastBody").textContent = message;
+      feedbackToast.show();
+    }
+
+    function renderMenu(profile) {
+      const html = MENU_ITEMS.filter((item) => item.permissions.some((p) => profile.permissions.includes(p)))
+        .map(
+          (item) => `
+          <a href="#" class="gmud-nav-link ${item.active ? "active" : ""}" onclick="event.preventDefault()">
+            <i class="bi ${item.icon}"></i>
+            <span>${item.label}</span>
+          </a>`
+        )
+        .join("");
+      document.getElementById("sidebarMenuDesktop").innerHTML = html;
+      document.getElementById("sidebarMenuMobile").innerHTML = html;
+    }
+
+    function configureUnitSelect(profile) {
+      const select = document.getElementById("unitFilter");
+      select.innerHTML = "";
+
+      if (profile.isAdmin) {
+        const optAll = document.createElement("option");
+        optAll.value = "ALL";
+        optAll.textContent = "Todas as Unidades";
+        select.appendChild(optAll);
+      }
+
+      profile.allowedUnits
+        .filter((id) => id !== "ALL")
+        .forEach((id) => {
+          const opt = document.createElement("option");
+          opt.value = id;
+          opt.textContent = UNITS[id];
+          select.appendChild(opt);
+        });
+
+      state.unitId = profile.defaultUnit;
+      select.value = state.unitId;
+      select.disabled = !profile.isAdmin && profile.allowedUnits.length === 1;
+    }
+
+    function getFilteredSortedProjects() {
+      const q = state.search.trim().toLowerCase();
+
+      const filtered = projects.filter((p) => {
+        if (state.unitId !== "ALL" && p.unidadeId !== state.unitId) return false;
+        if (state.status && p.status !== state.status) return false;
+        if (state.priority === "RISK_ONLY" && !p.em_risco) return false;
+        if (state.priority && state.priority !== "RISK_ONLY" && p.prioridade !== state.priority) return false;
+
+        if (q) {
+          const haystack = `${p.codigo} ${p.nome} ${UNITS[p.unidadeId]} ${p.cliente} ${p.gestor} ${p.status}`.toLowerCase();
+          if (!haystack.includes(q)) return false;
+        }
+        return true;
+      });
+
+      filtered.sort((a, b) => {
+        const valA = a[state.sortField];
+        const valB = b[state.sortField];
+        let cmp = 0;
+        if (typeof valA === "number" && typeof valB === "number") {
+          cmp = valA - valB;
+        } else {
+          cmp = String(valA).localeCompare(String(valB), "pt");
+        }
+        return state.sortDir === "asc" ? cmp : -cmp;
+      });
+
+      return filtered;
+    }
+
+    function renderActiveFiltersSummary() {
+      const chips = [];
+      if (state.unitId !== "ALL") chips.push(`Unidade: ${UNITS[state.unitId]}`);
+      if (state.status) chips.push(`Status: ${state.status}`);
+      if (state.priority) {
+        chips.push(state.priority === "RISK_ONLY" ? "Apenas em risco" : `Prioridade: ${state.priority}`);
+      }
+      if (state.search.trim()) chips.push(`Pesquisa: "${state.search.trim()}"`);
+
+      const summaryEl = document.getElementById("activeFiltersSummary");
+      if (chips.length === 0) {
+        summaryEl.innerHTML = `<span>Nenhum filtro ativo.</span>`;
+      } else {
+        summaryEl.innerHTML = chips
+          .map((c) => `<span class="badge text-bg-secondary-subtle text-body border">${c}</span>`)
+          .join("");
+      }
+    }
+
+    function statusBadge(status) {
+      const map = {
+        EM_ANDAMENTO: "text-bg-primary",
+        CONCLUIDO: "text-bg-success",
+        PLANEJADO: "text-bg-info",
+        PAUSADO: "text-bg-warning",
+        CANCELADO: "text-bg-secondary"
+      };
+      return `<span class="badge ${map[status] || "text-bg-secondary"}">${status}</span>`;
+    }
+
+    function priorityBadge(priority) {
+      const map = {
+        CRITICA: "text-bg-danger",
+        ALTA: "text-bg-warning",
+        MEDIA: "text-bg-primary-subtle text-primary",
+        BAIXA: "text-bg-secondary-subtle text-body-secondary"
+      };
+      return `<span class="badge ${map[priority] || "text-bg-secondary"}">${priority}</span>`;
+    }
+
+    function renderGrid() {
+      const profile = PROFILES[document.getElementById("profileSelect").value];
+      document.getElementById("userNameLabel").textContent = profile.name;
+      document.getElementById("userRoleLabel").textContent = profile.role;
+      document.getElementById("userAvatarBadge").textContent = profile.avatar;
+
+      const scopeText = state.unitId === "ALL" ? "Escopo: Todas as Unidades" : `Escopo: ${UNITS[state.unitId]}`;
+      document.getElementById("activeScopeBadge").textContent = scopeText;
+      document.getElementById("sidebarScopeLabel").textContent = state.unitId === "ALL" ? "Consolidado" : UNITS[state.unitId];
+
+      renderActiveFiltersSummary();
+
+      const allFiltered = getFilteredSortedProjects();
+      const totalElements = allFiltered.length;
+      const totalPages = Math.max(1, Math.ceil(totalElements / state.size));
+      if (state.page > totalPages) state.page = totalPages;
+
+      const startIdx = (state.page - 1) * state.size;
+      const pageItems = allFiltered.slice(startIdx, startIdx + state.size);
+
+      const tbody = document.getElementById("projectsTableBody");
+      if (pageItems.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="10" class="text-center py-5 text-body-secondary">
+              <i class="bi bi-inbox fs-4 d-block mb-1"></i>
+              Nenhum projeto encontrado para os critérios selecionados.
+            </td>
+          </tr>`;
+      } else {
+        tbody.innerHTML = pageItems
+          .map(
+            (p) => `
+            <tr>
+              <td class="fw-semibold text-nowrap">${p.codigo}</td>
+              <td>
+                <div class="fw-semibold">${p.nome}</div>
+                ${p.em_risco ? `<span class="badge text-bg-danger-subtle text-danger border border-danger-subtle mt-1"><i class="bi bi-exclamation-triangle me-1"></i>Em risco</span>` : ""}
+              </td>
+              <td class="text-nowrap">${UNITS[p.unidadeId]}</td>
+              <td>${p.cliente}</td>
+              <td class="text-nowrap">${p.gestor}</td>
+              <td class="text-nowrap">${statusBadge(p.status)}</td>
+              <td class="text-nowrap">${priorityBadge(p.prioridade)}</td>
+              <td>
+                <div class="d-flex align-items-center gap-2">
+                  <div class="progress gmud-progress flex-grow-1">
+                    <div class="progress-bar" role="progressbar" style="width: ${p.percentual_conclusao}%" aria-valuenow="${p.percentual_conclusao}" aria-valuemin="0" aria-valuemax="100"></div>
+                  </div>
+                  <span class="text-nowrap">${p.percentual_conclusao}%</span>
+                </div>
+              </td>
+              <td class="text-end text-nowrap fw-semibold">${formatBRL(p.orcamento_previsto)}</td>
+              <td class="text-center text-nowrap">
+                <button type="button" class="btn btn-outline-primary btn-sm me-1" title="Editar" onclick="openEditModal(${p.id})">
+                  <i class="bi bi-pencil"></i>
+                </button>
+                <button type="button" class="btn btn-outline-danger btn-sm" title="Excluir" onclick="openDeleteModal(${p.id})">
+                  <i class="bi bi-trash3"></i>
+                </button>
+              </td>
+            </tr>`
+          )
+          .join("");
+      }
+
+      const fromItem = totalElements === 0 ? 0 : startIdx + 1;
+      const toItem = startIdx + pageItems.length;
+      document.getElementById("paginationSummary").textContent = `Exibindo ${fromItem}–${toItem} de ${totalElements} registros`;
+
+      renderPaginationControls(totalPages);
+    }
+
+    function renderPaginationControls(totalPages) {
+      const ul = document.getElementById("paginationControls");
+      const current = state.page;
+      const pages = [];
+
+      const addPageBtn = (label, pageNum, disabled = false, active = false, ariaLabel = "") => {
+        pages.push(`
+          <li class="page-item ${disabled ? "disabled" : ""} ${active ? "active" : ""}">
+            <button type="button" class="page-link" ${disabled ? "disabled" : ""} aria-label="${ariaLabel || label}" onclick="goToPage(${pageNum})">${label}</button>
+          </li>
+        `);
+      };
+
+      addPageBtn("&laquo;", 1, current === 1, false, "Primeira página");
+      addPageBtn("&lsaquo;", Math.max(1, current - 1), current === 1, false, "Página anterior");
+
+      for (let i = 1; i <= totalPages; i++) {
+        addPageBtn(String(i), i, false, i === current);
+      }
+
+      addPageBtn("&rsaquo;", Math.min(totalPages, current + 1), current === totalPages, false, "Próxima página");
+      addPageBtn("&raquo;", totalPages, current === totalPages, false, "Última página");
+
+      ul.innerHTML = pages.join("");
+    }
+
+    function goToPage(pageNum) {
+      state.page = pageNum;
+      renderGrid();
+    }
+
+    function openNewModal() {
+      document.getElementById("projectModalLabel").textContent = "Novo Projeto";
+      document.getElementById("projectForm").reset();
+      document.getElementById("projectForm").classList.remove("was-validated");
+      document.getElementById("projId").value = "";
+      if (state.unitId !== "ALL") {
+        document.getElementById("projUnidade").value = state.unitId;
+      }
+      document.getElementById("projStatus").value = "PLANEJADO";
+      document.getElementById("projPrioridade").value = "MEDIA";
+      document.getElementById("projConclusao").value = "0";
+      document.getElementById("projOrcamento").value = "50000";
+      state.formDirty = false;
+      projectModal.show();
+    }
+
+    function openEditModal(id) {
+      const proj = projects.find((item) => item.id === id);
+      if (!proj) return;
+
+      document.getElementById("projectModalLabel").textContent = `Editar Projeto — ${proj.codigo}`;
+      document.getElementById("projectForm").classList.remove("was-validated");
+      document.getElementById("projId").value = String(proj.id);
+      document.getElementById("projCodigo").value = proj.codigo;
+      document.getElementById("projNome").value = proj.nome;
+      document.getElementById("projUnidade").value = proj.unidadeId;
+      document.getElementById("projCliente").value = proj.cliente;
+      document.getElementById("projGestor").value = proj.gestor;
+      document.getElementById("projStatus").value = proj.status;
+      document.getElementById("projPrioridade").value = proj.prioridade;
+      document.getElementById("projConclusao").value = String(proj.percentual_conclusao);
+      document.getElementById("projOrcamento").value = String(proj.orcamento_previsto);
+      document.getElementById("projEmRisco").checked = Boolean(proj.em_risco);
+      state.formDirty = false;
+      projectModal.show();
+    }
+
+    function tryCloseProjectModal() {
+      if (state.formDirty && !confirm("Existem alterações não guardadas. Desejas fechar mesmo assim?")) {
+        return;
+      }
+      state.formDirty = false;
+      projectModal.hide();
+    }
+
+    document.getElementById("projectForm").addEventListener("input", () => {
+      state.formDirty = true;
+    });
+
+    document.getElementById("projectModalCloseBtn").addEventListener("click", tryCloseProjectModal);
+    document.getElementById("projectCancelBtn").addEventListener("click", tryCloseProjectModal);
+
+    document.getElementById("projectForm").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      form.classList.add("was-validated");
+      if (!form.checkValidity()) return;
+
+      const saveBtn = document.getElementById("projectSaveBtn");
+      saveBtn.disabled = true;
+
+      const idVal = document.getElementById("projId").value;
+      const payload = {
+        codigo: document.getElementById("projCodigo").value.trim(),
+        nome: document.getElementById("projNome").value.trim(),
+        unidadeId: document.getElementById("projUnidade").value,
+        cliente: document.getElementById("projCliente").value.trim(),
+        gestor: document.getElementById("projGestor").value.trim(),
+        status: document.getElementById("projStatus").value,
+        prioridade: document.getElementById("projPrioridade").value,
+        percentual_conclusao: Number(document.getElementById("projConclusao").value),
+        orcamento_previsto: Number(document.getElementById("projOrcamento").value),
+        em_risco: document.getElementById("projEmRisco").checked
+      };
+
+      if (idVal) {
+        const idx = projects.findIndex((p) => p.id === Number(idVal));
+        if (idx !== -1) {
+          projects[idx] = { ...projects[idx], ...payload };
+          showFeedback(`Projeto ${payload.codigo} atualizado com sucesso.`);
+        }
+      } else {
+        const nextId = projects.reduce((max, p) => Math.max(max, p.id), 0) + 1;
+        projects.unshift({ id: nextId, ...payload });
+        state.page = 1;
+        showFeedback(`Projeto ${payload.codigo} criado com sucesso.`);
+      }
+
+      saveBtn.disabled = false;
+      state.formDirty = false;
+      projectModal.hide();
+      renderGrid();
+    });
+
+    function openDeleteModal(id) {
+      const proj = projects.find((item) => item.id === id);
+      if (!proj) return;
+      state.pendingDeleteId = id;
+      document.getElementById("deleteProjCode").textContent = proj.codigo;
+      document.getElementById("deleteProjName").textContent = proj.nome;
+      deleteModal.show();
+    }
+
+    document.getElementById("confirmDeleteBtn").addEventListener("click", () => {
+      if (state.pendingDeleteId === null) return;
+      const btn = document.getElementById("confirmDeleteBtn");
+      btn.disabled = true;
+
+      const removed = projects.find((p) => p.id === state.pendingDeleteId);
+      projects = projects.filter((p) => p.id !== state.pendingDeleteId);
+      state.pendingDeleteId = null;
+
+      btn.disabled = false;
+      deleteModal.hide();
+      showFeedback(`Projeto ${removed ? removed.codigo : ""} excluído.`, "warning");
+      renderGrid();
+    });
+
+    // Ordenação
+    document.querySelectorAll(".gmud-sort-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const field = btn.getAttribute("data-sort");
+        if (state.sortField === field) {
+          state.sortDir = state.sortDir === "asc" ? "desc" : "asc";
+        } else {
+          state.sortField = field;
+          state.sortDir = "asc";
+        }
+        renderGrid();
+      });
+    });
+
+    // Pesquisa com debounce
+    document.getElementById("searchInput").addEventListener("input", (e) => {
+      clearTimeout(debounceTimer);
+      const val = e.target.value;
+      debounceTimer = setTimeout(() => {
+        state.search = val;
+        state.page = 1;
+        renderGrid();
+      }, 300);
+    });
+
+    document.getElementById("clearSearchBtn").addEventListener("click", () => {
+      document.getElementById("searchInput").value = "";
+      state.search = "";
+      state.page = 1;
+      renderGrid();
+    });
+
+    // Filtros
+    document.getElementById("applyFiltersBtn").addEventListener("click", () => {
+      state.unitId = document.getElementById("unitFilter").value;
+      state.status = document.getElementById("statusFilter").value;
+      state.priority = document.getElementById("priorityFilter").value;
+      state.page = 1;
+      renderGrid();
+    });
+
+    document.getElementById("clearFiltersBtn").addEventListener("click", () => {
+      const profile = PROFILES[document.getElementById("profileSelect").value];
+      state.unitId = profile.defaultUnit;
+      state.status = "";
+      state.priority = "";
+      state.search = "";
+      state.page = 1;
+      document.getElementById("unitFilter").value = state.unitId;
+      document.getElementById("statusFilter").value = "";
+      document.getElementById("priorityFilter").value = "";
+      document.getElementById("searchInput").value = "";
+      renderGrid();
+    });
+
+    document.getElementById("pageSizeSelect").addEventListener("change", (e) => {
+      state.size = Number(e.target.value);
+      state.page = 1;
+      renderGrid();
+    });
+
+    document.getElementById("btnNewProject").addEventListener("click", openNewModal);
+
+    // Perfil
+    document.getElementById("profileSelect").addEventListener("change", () => {
+      const profile = PROFILES[document.getElementById("profileSelect").value];
+      renderMenu(profile);
+      configureUnitSelect(profile);
+      state.page = 1;
+      renderGrid();
+    });
+
+    // Light / Dark
+    document.getElementById("themeToggleBtn").addEventListener("click", () => {
+      const htmlEl = document.documentElement;
+      const isDark = htmlEl.getAttribute("data-bs-theme") === "dark";
+      const nextTheme = isDark ? "light" : "dark";
+      htmlEl.setAttribute("data-bs-theme", nextTheme);
+      document.getElementById("themeIcon").className = nextTheme === "dark" ? "bi bi-sun" : "bi bi-moon-stars";
+      document.getElementById("themeLabel").textContent = nextTheme === "dark" ? "Light" : "Dark";
+    });
+
+    // Inicialização
+    const initialProfile = PROFILES[document.getElementById("profileSelect").value];
+    renderMenu(initialProfile);
+    configureUnitSelect(initialProfile);
+    renderGrid();
+  </script>
+</body>
+</html>

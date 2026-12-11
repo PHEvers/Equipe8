@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="pt-PT" data-bs-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GMUD — Grid de Unidades de Negócio</title>
+
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+    crossorigin="anonymous"
+  />
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+    rel="stylesheet"
+  />
+
+  <style>
+    :root,
+    [data-bs-theme="light"] {
+      --gmud-primary: #1d4ed8;
+      --gmud-primary-soft: rgba(29, 78, 216, 0.1);
+      --gmud-bg-app: #f4f6fa;
+      --gmud-bg-surface: #ffffff;
+      --gmud-bg-sidebar: #ffffff;
+      --gmud-border: #e2e8f0;
+      --gmud-text-muted: #64748b;
+      --gmud-sidebar-width: 264px;
+    }
+
+    [data-bs-theme="dark"] {
+      --gmud-primary: #60a5fa;
+      --gmud-primary-soft: rgba(96, 165, 250, 0.14);
+      --gmud-bg-app: #0b1120;
+      --gmud-bg-surface: #111827;
+      --gmud-bg-sidebar: #0f172a;
+      --gmud-border: #1e293b;
+      --gmud-text-muted: #94a3b8;
+      --gmud-sidebar-width: 264px;
+    }
+
+    body {
+      background-color: var(--gmud-bg-app);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      overflow-x: hidden;
+    }
+
+    .gmud-shell {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    .gmud-sidebar-desktop {
+      width: var(--gmud-sidebar-width);
+      flex-shrink: 0;
+      background-color: var(--gmud-bg-sidebar);
+      border-right: 1px solid var(--gmud-border);
+      display: none;
+      flex-direction: column;
+    }
+
+    @media (min-width: 992px) {
+      .gmud-sidebar-desktop {
+        display: flex;
+      }
+    }
+
+    .gmud-main-wrapper {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .gmud-topbar {
+      background-color: var(--gmud-bg-surface);
+      border-bottom: 1px solid var(--gmud-border);
+      position: sticky;
+      top: 0;
+      z-index: 1020;
+    }
+
+    .gmud-card {
+      background-color: var(--gmud-bg-surface);
+      border: 1px solid var(--gmud-border);
+      border-radius: 0.75rem;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+
+    .gmud-brand-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 0.5rem;
+      background: var(--gmud-primary);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .gmud-nav-link {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0.55rem 0.75rem;
+      border-radius: 0.5rem;
+      color: inherit;
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 500;
+      margin-bottom: 0.15rem;
+    }
+
+    .gmud-nav-link:hover,
+    .gmud-nav-link.active {
+      background-color: var(--gmud-primary-soft);
+      color: var(--gmud-primary);
+      font-weight: 600;
+    }
+
+    .gmud-sort-btn {
+      background: transparent;
+      border: 0;
+      padding: 0;
+      color: inherit;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      cursor: pointer;
+    }
+
+    .gmud-footer {
+      border-top: 1px solid var(--gmud-border);
+      background-color: var(--gmud-bg-surface);
+      color: var(--gmud-text-muted);
+      font-size: 0.82rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="gmud-shell">
+    <!-- Sidebar Desktop -->
+    <aside class="gmud-sidebar-desktop">
+      <div class="p-3 border-bottom d-flex align-items-center gap-2" style="border-color: var(--gmud-border) !important;">
+        <span class="gmud-brand-badge">G</span>
+        <div>
+          <div class="fw-bold lh-1">GMUD</div>
+          <small class="text-body-secondary">Gestão &amp; Governança</small>
+        </div>
+      </div>
+      <div id="sidebarMenuDesktop" class="p-2 flex-grow-1 overflow-auto"></div>
+      <div class="p-3 border-top small text-body-secondary" style="border-color: var(--gmud-border) !important;">
+        <div>2FA / MFA: <span class="badge text-bg-success">Ativo</span></div>
+        <div class="mt-1">Escopo: <strong id="sidebarScopeLabel">—</strong></div>
+      </div>
+    </aside>
+
+    <!-- Offcanvas Mobile -->
+    <div class="offcanvas offcanvas-start d-lg-none" tabindex="-1" id="mobileSidebar" aria-labelledby="mobileSidebarLabel">
+      <div class="offcanvas-header border-bottom">
+        <div class="d-flex align-items-center gap-2" id="mobileSidebarLabel">
+          <span class="gmud-brand-badge">G</span>
+          <span class="fw-bold">GMUD</span>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fechar"></button>
+      </div>
+      <div id="sidebarMenuMobile" class="offcanvas-body p-2"></div>
+    </div>
+
+    <!-- Main -->
+    <div class="gmud-main-wrapper">
+      <header class="gmud-topbar px-3 px-lg-4 py-2 d-flex align-items-center justify-content-between gap-2">
+        <div class="d-flex align-items-center gap-2">
+          <button
+            class="btn btn-outline-secondary btn-sm d-lg-none"
+            type="button"
+            data-bs-toggle="offcanvas"
+            data-bs-target="#mobileSidebar"
+            aria-label="Abrir menu"
+          >
+            <i class="bi bi-list fs-5"></i>
+          </button>
+          <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-0 small">
+              <li class="breadcrumb-item"><a href="#" class="text-decoration-none" onclick="event.preventDefault()">GMUD</a></li>
+              <li class="breadcrumb-item"><a href="#" class="text-decoration-none" onclick="event.preventDefault()">Administração</a></li>
+              <li class="breadcrumb-item active" aria-current="page">Grid de Unidades</li>
+            </ol>
+          </nav>
+        </div>
+
+        <div class="d-flex align-items-center flex-wrap gap-2">
+          <div class="input-group input-group-sm" style="width: auto;">
+            <span class="input-group-text"><i class="bi bi-shield-lock"></i></span>
+            <select id="profileSelect" class="form-select" aria-label="Perfil de demonstração">
+              <option value="admin">Admin (Todas as Unidades)</option>
+              <option value="gestor_blu">Gestor — Blumenau (UG 1)</option>
+              <option value="gestor_sp">Gestor — São Paulo (UG 2)</option>
+            </select>
+          </div>
+
+          <button id="themeToggleBtn" type="button" class="btn btn-outline-secondary btn-sm" title="Alternar tema">
+            <i id="themeIcon" class="bi bi-moon-stars"></i>
+            <span id="themeLabel" class="d-none d-sm-inline ms-1">Dark</span>
+          </button>
+
+          <div class="d-flex align-items-center gap-2 ps-2 border-start">
+            <div class="text-end d-none d-md-block lh-1">
+              <div id="userNameLabel" class="fw-semibold small">Administrator</div>
+              <small id="userRoleLabel" class="text-body-secondary">ROLE_ADMIN</small>
+            </div>
+            <span class="badge text-bg-primary rounded-pill" id="userAvatarBadge">AD</span>
+          </div>
+        </div>
+      </header>
+
+      <main class="container-fluid p-3 p-lg-4 flex-grow-1">
+        <!-- Cabeçalho da Grid -->
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+          <div>
+            <h1 class="h4 fw-bold mb-1">Grid de Unidades de Negócio</h1>
+            <p class="text-body-secondary small mb-0">
+              Consulta e gestão de unidades (UGs), responsáveis, capacidade, metas de margem e estado operacional.
+            </p>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <span id="activeScopeBadge" class="badge text-bg-primary-subtle text-primary border border-primary-subtle px-3 py-2">
+              Escopo: Todas as Unidades
+            </span>
+            <button id="btnNewUnit" type="button" class="btn btn-primary btn-sm">
+              <i class="bi bi-plus-lg me-1"></i>Novo
+            </button>
+          </div>
+        </div>
+
+        <!-- Pesquisa Geral + Filtros Avançados -->
+        <section class="gmud-card p-3 mb-3">
+          <div class="row g-3">
+            <div class="col-12 col-lg-4">
+              <label for="searchInput" class="form-label small fw-semibold mb-1">Pesquisa geral</label>
+              <div class="input-group input-group-sm">
+                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                <input
+                  id="searchInput"
+                  type="text"
+                  class="form-control"
+                  placeholder="Buscar por código, nome, cidade/UF ou gestor..."
+                />
+                <button id="clearSearchBtn" type="button" class="btn btn-outline-secondary" title="Limpar pesquisa">
+                  <i class="bi bi-x-lg"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="col-12 col-sm-6 col-lg-3">
+              <label for="unitFilter" class="form-label small fw-semibold mb-1">Unidade de negócio</label>
+              <select id="unitFilter" class="form-select form-select-sm"></select>
+            </div>
+
+            <div class="col-12 col-sm-6 col-lg-2">
+              <label for="ufFilter" class="form-label small fw-semibold mb-1">UF / Região</label>
+              <select id="ufFilter" class="form-select form-select-sm">
+                <option value="">Todas</option>
+                <option value="SC">SC</option>
+                <option value="SP">SP</option>
+                <option value="PR">PR</option>
+                <option value="RS">RS</option>
+              </select>
+            </div>
+
+            <div class="col-12 col-sm-6 col-lg-3">
+              <label for="statusFilter" class="form-label small fw-semibold mb-1">Estado</label>
+              <select id="statusFilter" class="form-select form-select-sm">
+                <option value="">Todos</option>
+                <option value="ATIVA">ATIVA</option>
+                <option value="INATIVA">INATIVA</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-3 border-top" style="border-color: var(--gmud-border) !important;">
+            <div id="activeFiltersSummary" class="d-flex flex-wrap align-items-center gap-1 small text-body-secondary">
+              Nenhum filtro ativo.
+            </div>
+            <div class="d-flex gap-2">
+              <button id="applyFiltersBtn" type="button" class="btn btn-primary btn-sm">
+                <i class="bi bi-funnel me-1"></i>Filtrar
+              </button>
+              <button id="clearFiltersBtn" type="button" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-eraser me-1"></i>Limpar filtros
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tabela Bootstrap -->
+        <section class="gmud-card overflow-hidden">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+              <thead>
+                <tr>
+                  <th style="width: 110px;">
+                    <button type="button" class="gmud-sort-btn" data-sort="codigo">
+                      Código <i class="bi bi-arrow-down-up"></i>
+                    </button>
+                  </th>
+                  <th>
+                    <button type="button" class="gmud-sort-btn" data-sort="nome">
+                      Unidade de Negócio <i class="bi bi-arrow-down-up"></i>
+                    </button>
+                  </th>
+                  <th>Localidade</th>
+                  <th>Gestor Responsável</th>
+                  <th class="text-end">
+                    <button type="button" class="gmud-sort-btn" data-sort="projetos_ativos">
+                      Projetos <i class="bi bi-arrow-down-up"></i>
+                    </button>
+                  </th>
+                  <th class="text-end">
+                    <button type="button" class="gmud-sort-btn" data-sort="meta_margem_pct">
+                      Meta Margem <i class="bi bi-arrow-down-up"></i>
+                    </button>
+                  </th>
+                  <th class="text-end">
+                    <button type="button" class="gmud-sort-btn" data-sort="orcamento_anual">
+                      Orçamento Anual <i class="bi bi-arrow-down-up"></i>
+                    </button>
+                  </th>
+                  <th>Estado</th>
+                  <th class="text-center" style="width: 110px;">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="unitsTableBody"></tbody>
+            </table>
+          </div>
+
+          <!-- Paginação -->
+          <div class="p-3 border-top d-flex flex-column flex-md-row justify-content-between align-items-center gap-2 small" style="border-color: var(--gmud-border) !important;">
+            <div class="d-flex align-items-center gap-2">
+              <span id="paginationSummary" class="text-body-secondary">Exibindo 0–0 de 0 registros</span>
+              <select id="pageSizeSelect" class="form-select form-select-sm" style="width: auto;" aria-label="Registros por página">
+                <option value="20" selected>20 / pág.</option>
+                <option value="50">50 / pág.</option>
+                <option value="100">100 / pág.</option>
+                <option value="200">200 / pág.</option>
+              </select>
+            </div>
+
+            <nav aria-label="Paginação da Grid de Unidades">
+              <ul class="pagination pagination-sm mb-0" id="paginationControls"></ul>
+            </nav>
+          </div>
+        </section>
+      </main>
+
+      <footer class="gmud-footer px-3 px-lg-4 py-2 d-flex justify-content-between flex-wrap gap-2">
+        <span>GMUD • Grid de Unidades</span>
+        <span>Bootstrap 5.3.9 • Light &amp; Dark Mode</span>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Modal Novo / Editar Unidade -->
+  <div class="modal fade" id="unitModal" tabindex="-1" aria-labelledby="unitModalLabel" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title h6 fw-bold mb-0" id="unitModalLabel">Nova Unidade de Negócio</h2>
+          <button type="button" class="btn-close" id="unitModalCloseBtn" aria-label="Fechar"></button>
+        </div>
+        <form id="unitForm" novalidate>
+          <div class="modal-body">
+            <input type="hidden" id="unitId" />
+            <div class="row g-3">
+              <div class="col-12 col-md-4">
+                <label for="unitCodigo" class="form-label small fw-semibold">Código *</label>
+                <input type="text" id="unitCodigo" class="form-control form-control-sm" required placeholder="Ex.: UG-03" />
+                <div class="invalid-feedback">Informe o código da unidade.</div>
+              </div>
+
+              <div class="col-12 col-md-8">
+                <label for="unitNome" class="form-label small fw-semibold">Nome da Unidade *</label>
+                <input type="text" id="unitNome" class="form-control form-control-sm" required placeholder="Ex.: Curitiba (UG 3)" />
+                <div class="invalid-feedback">Informe o nome da unidade.</div>
+              </div>
+
+              <div class="col-12 col-md-5">
+                <label for="unitCidade" class="form-label small fw-semibold">Cidade *</label>
+                <input type="text" id="unitCidade" class="form-control form-control-sm" required placeholder="Ex.: Curitiba" />
+                <div class="invalid-feedback">Informe a cidade.</div>
+              </div>
+
+              <div class="col-12 col-sm-4 col-md-2">
+                <label for="unitUf" class="form-label small fw-semibold">UF *</label>
+                <select id="unitUf" class="form-select form-select-sm">
+                  <option value="SC">SC</option>
+                  <option value="SP">SP</option>
+                  <option value="PR">PR</option>
+                  <option value="RS">RS</option>
+                </select>
+              </div>
+
+              <div class="col-12 col-sm-8 col-md-5">
+                <label for="unitGestor" class="form-label small fw-semibold">Gestor Responsável *</label>
+                <input type="text" id="unitGestor" class="form-control form-control-sm" required placeholder="Ex.: Rafael Almeida" />
+                <div class="invalid-feedback">Informe o gestor responsável.</div>
+              </div>
+
+              <div class="col-12 col-sm-4">
+                <label for="unitProjetos" class="form-label small fw-semibold">Projetos Ativos *</label>
+                <input type="number" id="unitProjetos" class="form-control form-control-sm" min="0" step="1" required />
+                <div class="invalid-feedback">Valor inválido.</div>
+              </div>
+
+              <div class="col-12 col-sm-4">
+                <label for="unitMetaMargem" class="form-label small fw-semibold">Meta de Margem (%) *</label>
+                <input type="number" id="unitMetaMargem" class="form-control form-control-sm" min="0" max="100" step="0.5" required />
+                <div class="invalid-feedback">Informe entre 0 e 100.</div>
+              </div>
+
+              <div class="col-12 col-sm-4">
+                <label for="unitOrcamento" class="form-label small fw-semibold">Orçamento Anual (BRL) *</label>
+                <input type="number" id="unitOrcamento" class="form-control form-control-sm" min="0" step="10000" required />
+                <div class="invalid-feedback">Informe um valor válido.</div>
+              </div>
+
+              <div class="col-12 col-md-6">
+                <label for="unitStatus" class="form-label small fw-semibold">Estado *</label>
+                <select id="unitStatus" class="form-select form-select-sm">
+                  <option value="ATIVA">ATIVA</option>
+                  <option value="INATIVA">INATIVA</option>
+                </select>
+              </div>
+
+              <div class="col-12">
+                <label for="unitDescricao" class="form-label small fw-semibold">Observações / Escopo da Unidade</label>
+                <textarea id="unitDescricao" rows="2" class="form-control form-control-sm" placeholder="Área de atuação, centros de custo ou notas operacionais..."></textarea>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="unitCancelBtn">Cancelar</button>
+            <button type="submit" class="btn btn-primary btn-sm" id="unitSaveBtn">
+              <i class="bi bi-check2 me-1"></i>Guardar
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Confirmação Exclusão -->
+  <div class="modal fade" id="deleteConfirmModal" tabindex="-1" aria-labelledby="deleteConfirmModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title h6 fw-bold mb-0 text-danger" id="deleteConfirmModalLabel">
+            <i class="bi bi-exclamation-octagon me-1"></i>Confirmar exclusão
+          </h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+        </div>
+        <div class="modal-body small">
+          <p class="mb-2">Tens a certeza de que pretendes excluir esta unidade de negócio?</p>
+          <div class="p-2 rounded border" style="border-color: var(--gmud-border) !important;">
+            <div><strong>Código:</strong> <span id="deleteUnitCode">—</span></div>
+            <div><strong>Unidade:</strong> <span id="deleteUnitName">—</span></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+          <button type="button" class="btn btn-danger btn-sm" id="confirmDeleteBtn">
+            <i class="bi bi-trash3 me-1"></i>Confirmar exclusão
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast de Feedback -->
+  <div class="toast-container position-fixed bottom-0 end-0 p-3">
+    <div id="feedbackToast" class="toast align-items-center border-0" role="alert" aria-live="assertive" aria-atomic="true">
+      <div class="d-flex">
+        <div id="feedbackToastBody" class="toast-body small">Operação concluída.</div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Fechar"></button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
+  <script>
+    const MENU_ITEMS = [
+      { label: "Dashboard", icon: "bi-speedometer2", active: false, permissions: ["DASHBOARD_LER"] },
+      { label: "Grid de Projetos", icon: "bi-kanban", active: false, permissions: ["PROJETO_LER"] },
+      { label: "Grid de Timesheet", icon: "bi-clock-history", active: false, permissions: ["TIMESHEET_LANCAR"] },
+      { label: "Grid de Riscos & Escopo", icon: "bi-exclamation-triangle", active: false, permissions: ["GOVERNANCA_EXECUTIVA"] },
+      { label: "Grid de Unidades", icon: "bi-building", active: true, permissions: ["ADMIN_GERIR"] },
+      { label: "Grid de Usuários", icon: "bi-people", active: false, permissions: ["ADMIN_GERIR"] }
+    ];
+
+    const PROFILES = {
+      admin: {
+        name: "Administrator",
+        role: "ROLE_ADMIN",
+        avatar: "AD",
+        isAdmin: true,
+        allowedUnits: ["ALL", "1", "2"],
+        defaultUnit: "ALL",
+        permissions: ["DASHBOARD_LER", "PROJETO_LER", "TIMESHEET_LANCAR", "GOVERNANCA_EXECUTIVA", "ADMIN_GERIR"]
+      },
+      gestor_blu: {
+        name: "Rafael Almeida",
+        role: "ROLE_GESTOR",
+        avatar: "RA",
+        isAdmin: false,
+        allowedUnits: ["1"],
+        defaultUnit: "1",
+        permissions: ["DASHBOARD_LER", "PROJETO_LER", "TIMESHEET_LANCAR", "GOVERNANCA_EXECUTIVA", "ADMIN_GERIR"]
+      },
+      gestor_sp: {
+        name: "Marcelo Vieira",
+        role: "ROLE_GESTOR",
+        avatar: "MV",
+        isAdmin: false,
+        allowedUnits: ["2"],
+        defaultUnit: "2",
+        permissions: ["DASHBOARD_LER", "PROJETO_LER", "TIMESHEET_LANCAR", "GOVERNANCA_EXECUTIVA", "ADMIN_GERIR"]
+      }
+    };
+
+    let unitsData = [
+      {
+        id: "1",
+        codigo: "UG-01",
+        nome: "Blumenau (UG 1)",
+        cidade: "Blumenau",
+        uf: "SC",
+        gestor: "Rafael Almeida",
+        projetos_ativos: 8,
+        meta_margem_pct: 24.5,
+        orcamento_anual: 1450000,
+        status: "ATIVA",
+        descricao: "Unidade sede de engenharia, produtos digitais e sustentação no Vale do Itajaí."
+      },
+      {
+        id: "2",
+        codigo: "UG-02",
+        nome: "São Paulo (UG 2)",
+        cidade: "São Paulo",
+        uf: "SP",
+        gestor: "Marcelo Vieira",
+        projetos_ativos: 3,
+        meta_margem_pct: 28.0,
+        orcamento_anual: 980000,
+        status: "ATIVA",
+        descricao: "Operação comercial, arquitetura enterprise e projetos financeiros em São Paulo."
+      }
+    ];
+
+    const state = {
+      search: "",
+      unitId: "ALL",
+      uf: "",
+      status: "",
+      page: 1,
+      size: 20,
+      sortField: "codigo",
+      sortDir: "asc",
+      pendingDeleteId: null,
+      formDirty: false
+    };
+
+    let debounceTimer = null;
+    const unitModal = new bootstrap.Modal(document.getElementById("unitModal"));
+    const deleteModal = new bootstrap.Modal(document.getElementById("deleteConfirmModal"));
+    const feedbackToast = new bootstrap.Toast(document.getElementById("feedbackToast"), { delay: 2800 });
+
+    const formatBRL = (val) =>
+      new Intl.NumberFormat("pt-PT", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }).format(val);
+
+    function showFeedback(message, variant = "success") {
+      const el = document.getElementById("feedbackToast");
+      el.className = `toast align-items-center border-0 text-bg-${variant}`;
+      document.getElementById("feedbackToastBody").textContent = message;
+      feedbackToast.show();
+    }
+
+    function renderMenu(profile) {
+      const html = MENU_ITEMS.filter((item) => item.permissions.some((p) => profile.permissions.includes(p)))
+        .map(
+          (item) => `
+          <a href="#" class="gmud-nav-link ${item.active ? "active" : ""}" onclick="event.preventDefault()">
+            <i class="bi ${item.icon}"></i>
+            <span>${item.label}</span>
+          </a>`
+        )
+        .join("");
+      document.getElementById("sidebarMenuDesktop").innerHTML = html;
+      document.getElementById("sidebarMenuMobile").innerHTML = html;
+    }
+
+    function configureUnitSelect(profile) {
+      const select = document.getElementById("unitFilter");
+      select.innerHTML = "";
+
+      if (profile.isAdmin) {
+        const optAll = document.createElement("option");
+        optAll.value = "ALL";
+        optAll.textContent = "Todas as Unidades";
+        select.appendChild(optAll);
+      }
+
+      profile.allowedUnits
+        .filter((id) => id !== "ALL")
+        .forEach((id) => {
+          const found = unitsData.find((u) => u.id === id);
+          if (!found) return;
+          const opt = document.createElement("option");
+          opt.value = found.id;
+          opt.textContent = found.nome;
+          select.appendChild(opt);
+        });
+
+      state.unitId = profile.defaultUnit;
+      select.value = state.unitId;
+      select.disabled = !profile.isAdmin && profile.allowedUnits.length === 1;
+    }
+
+    function getFilteredSortedUnits() {
+      const q = state.search.trim().toLowerCase();
+
+      const filtered = unitsData.filter((u) => {
+        if (state.unitId !== "ALL" && u.id !== state.unitId) return false;
+        if (state.uf && u.uf !== state.uf) return false;
+        if (state.status && u.status !== state.status) return false;
+
+        if (q) {
+          const hay = `${u.codigo} ${u.nome} ${u.cidade} ${u.uf} ${u.gestor} ${u.descricao || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      filtered.sort((a, b) => {
+        const valA = a[state.sortField];
+        const valB = b[state.sortField];
+        const cmp =
+          typeof valA === "number" && typeof valB === "number"
+            ? valA - valB
+            : String(valA).localeCompare(String(valB), "pt");
+        return state.sortDir === "asc" ? cmp : -cmp;
+      });
+
+      return filtered;
+    }
+
+    function renderActiveFiltersSummary() {
+      const chips = [];
+      if (state.unitId !== "ALL") {
+        const found = unitsData.find((u) => u.id === state.unitId);
+        if (found) chips.push(`Unidade: ${found.nome}`);
+      }
+      if (state.uf) chips.push(`UF: ${state.uf}`);
+      if (state.status) chips.push(`Estado: ${state.status}`);
+      if (state.search.trim()) chips.push(`Pesquisa: "${state.search.trim()}"`);
+
+      const summaryEl = document.getElementById("activeFiltersSummary");
+      summaryEl.innerHTML =
+        chips.length === 0
+          ? `<span>Nenhum filtro ativo.</span>`
+          : chips.map((c) => `<span class="badge text-bg-secondary-subtle text-body border">${c}</span>`).join("");
+    }
+
+    function renderGrid() {
+      const profile = PROFILES[document.getElementById("profileSelect").value];
+      document.getElementById("userNameLabel").textContent = profile.name;
+      document.getElementById("userRoleLabel").textContent = profile.role;
+      document.getElementById("userAvatarBadge").textContent = profile.avatar;
+
+      const currentUnitObj = unitsData.find((u) => u.id === state.unitId);
+      const scopeText = state.unitId === "ALL" ? "Escopo: Todas as Unidades" : `Escopo: ${currentUnitObj ? currentUnitObj.nome : state.unitId}`;
+      document.getElementById("activeScopeBadge").textContent = scopeText;
+      document.getElementById("sidebarScopeLabel").textContent = state.unitId === "ALL" ? "Consolidado" : (currentUnitObj ? currentUnitObj.nome : state.unitId);
+
+      renderActiveFiltersSummary();
+
+      const allFiltered = getFilteredSortedUnits();
+      const totalElements = allFiltered.length;
+      const totalPages = Math.max(1, Math.ceil(totalElements / state.size));
+      if (state.page > totalPages) state.page = totalPages;
+
+      const startIdx = (state.page - 1) * state.size;
+      const pageItems = allFiltered.slice(startIdx, startIdx + state.size);
+
+      const tbody = document.getElementById("unitsTableBody");
+      if (pageItems.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="9" class="text-center py-5 text-body-secondary">
+              <i class="bi bi-building fs-4 d-block mb-1"></i>
+              Nenhuma unidade encontrada para os critérios selecionados.
+            </td>
+          </tr>`;
+      } else {
+        tbody.innerHTML = pageItems
+          .map(
+            (u) => `
+            <tr>
+              <td class="fw-semibold text-nowrap">${u.codigo}</td>
+              <td>
+                <div class="fw-semibold">${u.nome}</div>
+                ${u.descricao ? `<div class="text-body-secondary">${u.descricao}</div>` : ""}
+              </td>
+              <td class="text-nowrap">${u.cidade} — <strong>${u.uf}</strong></td>
+              <td class="text-nowrap">${u.gestor}</td>
+              <td class="text-end text-nowrap fw-semibold">${u.projetos_ativos}</td>
+              <td class="text-end text-nowrap">${Number(u.meta_margem_pct).toFixed(1)}%</td>
+              <td class="text-end text-nowrap fw-semibold">${formatBRL(u.orcamento_anual)}</td>
+              <td class="text-nowrap">
+                ${u.status === "ATIVA"
+                  ? '<span class="badge text-bg-success">ATIVA</span>'
+                  : '<span class="badge text-bg-secondary">INATIVA</span>'}
+              </td>
+              <td class="text-center text-nowrap">
+                <button type="button" class="btn btn-outline-primary btn-sm me-1" title="Editar" onclick="openEditModal('${u.id}')">
+                  <i class="bi bi-pencil"></i>
+                </button>
+                <button type="button" class="btn btn-outline-danger btn-sm" title="Excluir" onclick="openDeleteModal('${u.id}')">
+                  <i class="bi bi-trash3"></i>
+                </button>
+              </td>
+            </tr>`
+          )
+          .join("");
+      }
+
+      const fromItem = totalElements === 0 ? 0 : startIdx + 1;
+      const toItem = startIdx + pageItems.length;
+      document.getElementById("paginationSummary").textContent = `Exibindo ${fromItem}–${toItem} de ${totalElements} registros`;
+
+      renderPaginationControls(totalPages);
+    }
+
+    function renderPaginationControls(totalPages) {
+      const ul = document.getElementById("paginationControls");
+      const current = state.page;
+      const pages = [];
+
+      const addPageBtn = (label, pageNum, disabled = false, active = false, ariaLabel = "") => {
+        pages.push(`
+          <li class="page-item ${disabled ? "disabled" : ""} ${active ? "active" : ""}">
+            <button type="button" class="page-link" ${disabled ? "disabled" : ""} aria-label="${ariaLabel || label}" onclick="goToPage(${pageNum})">${label}</button>
+          </li>
+        `);
+      };
+
+      addPageBtn("&laquo;", 1, current === 1, false, "Primeira página");
+      addPageBtn("&lsaquo;", Math.max(1, current - 1), current === 1, false, "Página anterior");
+
+      for (let i = 1; i <= totalPages; i++) {
+        addPageBtn(String(i), i, false, i === current);
+      }
+
+      addPageBtn("&rsaquo;", Math.min(totalPages, current + 1), current === totalPages, false, "Próxima página");
+      addPageBtn("&raquo;", totalPages, current === totalPages, false, "Última página");
+
+      ul.innerHTML = pages.join("");
+    }
+
+    function goToPage(pageNum) {
+      state.page = pageNum;
+      renderGrid();
+    }
+
+    function openNewModal() {
+      document.getElementById("unitModalLabel").textContent = "Nova Unidade de Negócio";
+      document.getElementById("unitForm").reset();
+      document.getElementById("unitForm").classList.remove("was-validated");
+      document.getElementById("unitId").value = "";
+      document.getElementById("unitUf").value = "SC";
+      document.getElementById("unitProjetos").value = "0";
+      document.getElementById("unitMetaMargem").value = "25.0";
+      document.getElementById("unitOrcamento").value = "500000";
+      document.getElementById("unitStatus").value = "ATIVA";
+      state.formDirty = false;
+      unitModal.show();
+    }
+
+    function openEditModal(id) {
+      const u = unitsData.find((item) => item.id === id);
+      if (!u) return;
+      document.getElementById("unitModalLabel").textContent = `Editar Unidade — ${u.codigo}`;
+      document.getElementById("unitForm").classList.remove("was-validated");
+      document.getElementById("unitId").value = u.id;
+      document.getElementById("unitCodigo").value = u.codigo;
+      document.getElementById("unitNome").value = u.nome;
+      document.getElementById("unitCidade").value = u.cidade;
+      document.getElementById("unitUf").value = u.uf;
+      document.getElementById("unitGestor").value = u.gestor;
+      document.getElementById("unitProjetos").value = String(u.projetos_ativos);
+      document.getElementById("unitMetaMargem").value = String(u.meta_margem_pct);
+      document.getElementById("unitOrcamento").value = String(u.orcamento_anual);
+      document.getElementById("unitStatus").value = u.status;
+      document.getElementById("unitDescricao").value = u.descricao || "";
+      state.formDirty = false;
+      unitModal.show();
+    }
+
+    function tryCloseModal() {
+      if (state.formDirty && !confirm("Existem alterações não guardadas. Desejas fechar mesmo assim?")) return;
+      state.formDirty = false;
+      unitModal.hide();
+    }
+
+    document.getElementById("unitForm").addEventListener("input", () => (state.formDirty = true));
+    document.getElementById("unitModalCloseBtn").addEventListener("click", tryCloseModal);
+    document.getElementById("unitCancelBtn").addEventListener("click", tryCloseModal);
+
+    document.getElementById("unitForm").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      form.classList.add("was-validated");
+      if (!form.checkValidity()) return;
+
+      const saveBtn = document.getElementById("unitSaveBtn");
+      saveBtn.disabled = true;
+
+      const payload = {
+        codigo: document.getElementById("unitCodigo").value.trim(),
+        nome: document.getElementById("unitNome").value.trim(),
+        cidade: document.getElementById("unitCidade").value.trim(),
+        uf: document.getElementById("unitUf").value,
+        gestor: document.getElementById("unitGestor").value.trim(),
+        projetos_ativos: Number(document.getElementById("unitProjetos").value),
+        meta_margem_pct: Number(document.getElementById("unitMetaMargem").value),
+        orcamento_anual: Number(document.getElementById("unitOrcamento").value),
+        status: document.getElementById("unitStatus").value,
+        descricao: document.getElementById("unitDescricao").value.trim() || null
+      };
+
+      const idVal = document.getElementById("unitId").value;
+      if (idVal) {
+        const idx = unitsData.findIndex((item) => item.id === idVal);
+        if (idx !== -1) unitsData[idx] = { ...unitsData[idx], ...payload };
+        showFeedback(`Unidade ${payload.codigo} atualizada com sucesso.`);
+      } else {
+        const nextNum = unitsData.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0) + 1;
+        unitsData.unshift({ id: String(nextNum), ...payload });
+        state.page = 1;
+        showFeedback(`Unidade ${payload.codigo} criada com sucesso.`);
+      }
+
+      saveBtn.disabled = false;
+      state.formDirty = false;
+      unitModal.hide();
+      renderGrid();
+    });
+
+    function openDeleteModal(id) {
+      const u = unitsData.find((item) => item.id === id);
+      if (!u) return;
+      state.pendingDeleteId = id;
+      document.getElementById("deleteUnitCode").textContent = u.codigo;
+      document.getElementById("deleteUnitName").textContent = u.nome;
+      deleteModal.show();
+    }
+
+    document.getElementById("confirmDeleteBtn").addEventListener("click", () => {
+      if (state.pendingDeleteId === null) return;
+      const btn = document.getElementById("confirmDeleteBtn");
+      btn.disabled = true;
+
+      const removed = unitsData.find((item) => item.id === state.pendingDeleteId);
+      unitsData = unitsData.filter((item) => item.id !== state.pendingDeleteId);
+      state.pendingDeleteId = null;
+
+      btn.disabled = false;
+      deleteModal.hide();
+      showFeedback(`Unidade ${removed ? removed.codigo : ""} excluída.`, "warning");
+      renderGrid();
+    });
+
+    // Ordenação
+    document.querySelectorAll(".gmud-sort-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const field = btn.getAttribute("data-sort");
+        if (state.sortField === field) {
+          state.sortDir = state.sortDir === "asc" ? "desc" : "asc";
+        } else {
+          state.sortField = field;
+          state.sortDir = "asc";
+        }
+        renderGrid();
+      });
+    });
+
+    // Pesquisa com debounce
+    document.getElementById("searchInput").addEventListener("input", (e) => {
+      clearTimeout(debounceTimer);
+      const val = e.target.value;
+      debounceTimer = setTimeout(() => {
+        state.search = val;
+        state.page = 1;
+        renderGrid();
+      }, 300);
+    });
+
+    document.getElementById("clearSearchBtn").addEventListener("click", () => {
+      document.getElementById("searchInput").value = "";
+      state.search = "";
+      state.page = 1;
+      renderGrid();
+    });
+
+    // Filtros
+    document.getElementById("applyFiltersBtn").addEventListener("click", () => {
+      state.unitId = document.getElementById("unitFilter").value;
+      state.uf = document.getElementById("ufFilter").value;
+      state.status = document.getElementById("statusFilter").value;
+      state.page = 1;
+      renderGrid();
+    });
+
+    document.getElementById("clearFiltersBtn").addEventListener("click", () => {
+      const profile = PROFILES[document.getElementById("profileSelect").value];
+      state.unitId = profile.defaultUnit;
+      state.uf = "";
+      state.status = "";
+      state.search = "";
+      state.page = 1;
+      document.getElementById("unitFilter").value = state.unitId;
+      document.getElementById("ufFilter").value = "";
+      document.getElementById("statusFilter").value = "";
+      document.getElementById("searchInput").value = "";
+      renderGrid();
+    });
+
+    document.getElementById("pageSizeSelect").addEventListener("change", (e) => {
+      state.size = Number(e.target.value);
+      state.page = 1;
+      renderGrid();
+    });
+
+    document.getElementById("btnNewUnit").addEventListener("click", openNewModal);
+
+    document.getElementById("profileSelect").addEventListener("change", () => {
+      const profile = PROFILES[document.getElementById("profileSelect").value];
+      renderMenu(profile);
+      configureUnitSelect(profile);
+      state.page = 1;
+      renderGrid();
+    });
+
+    document.getElementById("themeToggleBtn").addEventListener("click", () => {
+      const htmlEl = document.documentElement;
+      const isDark = htmlEl.getAttribute("data-bs-theme") === "dark";
+      const nextTheme = isDark ? "light" : "dark";
+      htmlEl.setAttribute("data-bs-theme", nextTheme);
+      document.getElementById("themeIcon").className = nextTheme === "dark" ? "bi bi-sun" : "bi bi-moon-stars";
+      document.getElementById("themeLabel").textContent = nextTheme === "dark" ? "Light" : "Dark";
+    });
+
+    const initialProfile = PROFILES[document.getElementById("profileSelect").value];
+    renderMenu(initialProfile);
+    configureUnitSelect(initialProfile);
+    renderGrid();
+  </script>
+</body>
+</html>
