@@ -16,6 +16,7 @@ RUN cd apps/radar_api && dart pub get
 COPY packages/radar_core packages/radar_core
 COPY apps/radar_api apps/radar_api
 RUN cd apps/radar_api && dart pub get --offline \
+    && mkdir -p /out \
     && dart compile exe bin/server.dart -o /out/radar_api
 
 # ---- 2) Imagem final mínima (só o binário e as libs de sistema)
