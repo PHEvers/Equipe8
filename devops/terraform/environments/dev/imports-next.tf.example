@@ -1,11 +1,2 @@
-# Copie apenas em um clone restrito para gerar a configuração do segundo lote de Dev.
-# Confira o plano salvo com check-dev-plan.py import-edge antes de aplicar.
-import {
-  to = aws_cloudfront_distribution.site
-  id = "E2CY6G066HVH33"
-}
-
-import {
-  to = aws_s3_bucket_policy.site
-  id = "equipe8-radar-dev-phevers-2026"
-}
+# A configuração de importação do CloudFront e da política do S3 está em edge-imports.tf.
+# O endereço da origem é fornecido por TF_VAR_dev_api_origin_domain durante o plano.

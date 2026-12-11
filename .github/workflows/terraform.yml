@@ -18,7 +18,7 @@ on:
         description: Tipo de plano de Dev
         required: true
         type: choice
-        options: [import, drift]
+        options: [import-edge, drift]
 
 permissions:
   contents: read
@@ -72,6 +72,7 @@ jobs:
       id-token: write
     env:
       TF_VAR_aws_account_id: ${{ vars.TF_AWS_ACCOUNT_ID }}
+      TF_VAR_dev_api_origin_domain: ${{ secrets.TF_DEV_API_ORIGIN_DOMAIN }}
       TF_BUCKET: ${{ vars.TF_STATE_BUCKET }}
       MODE: ${{ inputs.mode || 'drift' }}
     defaults:
@@ -95,6 +96,7 @@ jobs:
         run: |
           set -euo pipefail
           : "${TF_BUCKET:?Configure TF_STATE_BUCKET}" "${TF_VAR_aws_account_id:?Configure TF_AWS_ACCOUNT_ID}"
+          : "${TF_VAR_dev_api_origin_domain:?Configure TF_DEV_API_ORIGIN_DOMAIN no ambiente protegido}"
           umask 077
           plan_dir="$(mktemp -d)"
           trap 'rm -rf -- "$plan_dir"' EXIT
