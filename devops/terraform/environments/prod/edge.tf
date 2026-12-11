@@ -26,7 +26,7 @@ resource "aws_cloudfront_distribution" "site" {
     origin_id   = var.prod_edge.api_origin_id
 
     vpc_origin_config {
-      vpc_origin_id            = var.prod_edge.vpc_origin_id
+      vpc_origin_id            = aws_cloudfront_vpc_origin.api.id
       origin_read_timeout      = 30
       origin_keepalive_timeout = 5
     }
