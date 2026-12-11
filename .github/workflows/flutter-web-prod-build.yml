@@ -1,0 +1,35 @@
+name: Build Flutter Web Production
+
+on:
+  push:
+    branches: [deploy/flutter-web-prod-build]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: front/flutter/apps/radar_app
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 88bb39973187d10318d48ac5af9da54d722bb371
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          channel: stable
+          flutter-version: '3.44.0'
+      - name: Build web da main
+        run: |
+          flutter pub get
+          flutter build web --release --base-href /flutter/ --dart-define=API_URL=https://d2yrtje8uw8udx.cloudfront.net
+          test -s build/web/index.html
+          grep -F '<base href="/flutter/">' build/web/index.html
+      - uses: actions/upload-artifact@v7
+        with:
+          name: radar-flutter-prod-88bb39973187d10318d48ac5af9da54d722bb371
+          path: front/flutter/apps/radar_app/build/web/
+          if-no-files-found: error
