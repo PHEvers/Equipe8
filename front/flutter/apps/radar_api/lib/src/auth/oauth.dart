@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:dart_jsonwebtoken/dart_jsonwebtoken.dart';
 import 'package:http/http.dart' as http;
 import 'package:radar_core/radar_core.dart';
@@ -16,13 +17,15 @@ import 'token_service.dart';
 enum SocialProvider {
   google,
   apple,
-  microsoft;
+  microsoft,
+  cognito;
 
   /// Nome para mostrar nas telas.
   String get label => switch (this) {
         SocialProvider.google => 'Google',
         SocialProvider.apple => 'Apple',
         SocialProvider.microsoft => 'Microsoft',
+        SocialProvider.cognito => 'AWS Cognito',
       };
 
   static SocialProvider? tryParse(String? v) {
@@ -65,10 +68,11 @@ class SocialAuth {
         SocialProvider.google => config.googleEnabled,
         SocialProvider.apple => config.appleEnabled,
         SocialProvider.microsoft => config.microsoftEnabled,
+        SocialProvider.cognito => config.cognitoEnabled,
       };
 
   /// Usa a página de teste no lugar do provedor real.
-  bool isMock(SocialProvider p) => !isConfigured(p) && config.socialMock;
+  bool isMock(SocialProvider p) => p != SocialProvider.cognito && !isConfigured(p) && config.socialMock;
 
   bool isEnabled(SocialProvider p) => isConfigured(p) || isMock(p);
 
@@ -111,6 +115,18 @@ class SocialAuth {
     if (isMock(p)) {
       return Uri.parse('$_apiBase/v1/auth/mock/${p.name}')
           .replace(queryParameters: {'state': state});
+    }
+    if (p == SocialProvider.cognito) {
+      return Uri.https(config.cognitoDomain!, '/oauth2/authorize', {
+        'client_id': config.cognitoClientId!,
+        'redirect_uri': redirectUri(p),
+        'response_type': 'code',
+        'scope': 'openid',
+        'state': state,
+        'prompt': 'login',
+        'code_challenge_method': 'S256',
+        'code_challenge': base64UrlNoPad(sha256.convert(utf8.encode(_cognitoVerifier(state))).bytes),
+      });
     }
     if (p == SocialProvider.microsoft) {
       return Uri.parse('$_microsoftBase/authorize').replace(queryParameters: {
@@ -158,12 +174,19 @@ class SocialAuth {
       if (!_validState(state)) throw ApiError(400, 'invalid_state', 'Pedido de login inválido ou expirado.');
       if (code == null || code.isEmpty) throw ApiError(400, 'missing_code', 'Resposta do provedor incompleta.');
 
+      if (p == SocialProvider.cognito) {
+        final user = await _cognitoUser(code, state!);
+        final exchange = await auth.createExchangeCode(user);
+        return _appUrl('/auth/callback', {'code': exchange});
+      }
+
       final identity = isMock(p)
           ? _mockIdentity(p, code)
           : switch (p) {
               SocialProvider.google => await _googleIdentity(code),
               SocialProvider.apple => await _appleIdentity(code, appleUserJson),
               SocialProvider.microsoft => await _microsoftIdentity(code),
+              SocialProvider.cognito => throw StateError('Cognito usa a lista explícita de usuários.'),
             };
       final user = await _resolveUser(p, identity);
       final exchange = await auth.createExchangeCode(user);
@@ -184,7 +207,68 @@ class SocialAuth {
         ? config.appUrl.substring(0, config.appUrl.length - 1)
         : config.appUrl;
     final qs = Uri(queryParameters: query).query;
-    return Uri.parse('$base/#$route?$qs');
+    final page = Uri.parse(base);
+    final entry = page.path.endsWith('/index.html') ? base : '$base/';
+    return Uri.parse('$entry#$route?$qs');
+  }
+
+  String _cognitoVerifier(String state) => hmacSha256Hex(config.jwtSecret, 'cognito:pkce:$state');
+
+  Future<DocMap> _cognitoUser(String code, String state) async {
+    final domain = config.cognitoDomain!;
+    final tokenResponse = await _http.post(Uri.https(domain, '/oauth2/token'), body: {
+      'grant_type': 'authorization_code',
+      'client_id': config.cognitoClientId!,
+      'redirect_uri': redirectUri(SocialProvider.cognito),
+      'code': code,
+      'code_verifier': _cognitoVerifier(state),
+    }).timeout(const Duration(seconds: 15));
+    if (tokenResponse.statusCode != 200) {
+      throw ApiError.unauthorized('O Cognito recusou o login. Tente novamente.');
+    }
+    final tokenBody = jsonDecode(tokenResponse.body);
+    final access = tokenBody is Map ? tokenBody['access_token'] : null;
+    if (access is! String || access.isEmpty) throw ApiError.unauthorized();
+
+    // O próprio Cognito valida o token e devolve o identificador da conta.
+    final infoResponse = await _http.get(
+      Uri.https(domain, '/oauth2/userInfo'),
+      headers: {'authorization': 'Bearer $access'},
+    ).timeout(const Duration(seconds: 15));
+    if (infoResponse.statusCode != 200) throw ApiError.unauthorized();
+    final info = jsonDecode(infoResponse.body);
+    final sub = info is Map ? info['sub'] : null;
+    final allowed = jsonDecode(config.cognitoUsers!);
+    final profile = sub is String && allowed is Map ? allowed[sub] : null;
+    if (profile is! Map) {
+      throw ApiError.forbidden('Esta conta Cognito não tem acesso ao Radar.');
+    }
+    final username = profile['username'];
+    final name = profile['name'];
+    if (username is! String || !isValidUsername(username) || name is! String || name.isEmpty) {
+      throw StateError('Perfil Cognito inválido na configuração do Radar.');
+    }
+    final existing = db.users.firstWhere(
+      (u) => u.sub('providers').sub('cognito').strOrNull('sub') == sub,
+    );
+    if (existing != null) {
+      if (!existing.flag('active', true)) throw ApiError.forbidden('Este acesso está desativado.');
+      return existing;
+    }
+    if (auth.findByLogin(username) != null) {
+      throw ApiError.forbidden('Este usuário já está vinculado a outra conta do Radar.');
+    }
+    final user = newUserDoc(
+      name: name,
+      username: username,
+      email: '$username@radar.invalid',
+      role: UserRole.desenvolvedor,
+      unitIds: const [],
+      now: _clock.now(),
+    );
+    user.sub('providers')['cognito'] = {'sub': sub, 'linkedAt': isoUtc(_clock.now())};
+    await db.users.put(user);
+    return user;
   }
 
   Future<_Identity> _googleIdentity(String code) async {

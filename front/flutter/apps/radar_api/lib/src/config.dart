@@ -99,6 +99,11 @@ class AppConfig {
   String? get bootstrapAdminPassword => _get('BOOTSTRAP_ADMIN_PASSWORD');
 
   // ---- login social
+  String? get cognitoDomain => _get('COGNITO_DOMAIN');
+  String? get cognitoClientId => _get('COGNITO_CLIENT_ID');
+  String? get cognitoUsers => _get('COGNITO_USERS');
+  bool get cognitoEnabled => cognitoDomain != null && cognitoClientId != null && cognitoUsers != null;
+
   String? get googleClientId => _get('GOOGLE_CLIENT_ID');
   String? get googleClientSecret => _get('GOOGLE_CLIENT_SECRET');
   bool get googleEnabled => googleClientId != null && googleClientSecret != null;
