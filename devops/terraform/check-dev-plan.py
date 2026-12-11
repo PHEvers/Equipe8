@@ -18,9 +18,21 @@ EXPECTED_EDGE_IMPORTS = {
 }
 
 
+NETWORK_IMPORT_ADDRESSES = {
+    "aws_vpc.dev",
+    "aws_subnet.api",
+    "aws_internet_gateway.dev",
+    "aws_route_table.api",
+    "aws_route_table_association.api",
+    "aws_security_group.api",
+    "aws_instance.api",
+}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("import", "import-edge", "drift"))
+    parser.add_argument("mode", choices=("import", "import-edge", "import-network", "drift"))
+    parser.add_argument("--expected-imports-file", type=argparse.FileType(encoding="utf-8"))
     args = parser.parse_args()
     plan = json.load(sys.stdin)
 
@@ -43,6 +55,17 @@ def main():
         "import": EXPECTED_IMPORTS,
         "import-edge": EXPECTED_EDGE_IMPORTS,
     }
+    if args.mode == "import-network":
+        if args.expected_imports_file is None:
+            parser.error("import-network exige --expected-imports-file")
+        expected_network = json.load(args.expected_imports_file)
+        if (
+            not isinstance(expected_network, dict)
+            or set(expected_network) != NETWORK_IMPORT_ADDRESSES
+            or any(not isinstance(value, str) or not value for value in expected_network.values())
+        ):
+            sys.exit("Inventario rejeitado: enderecos ou IDs invalidos para a rede de Dev.")
+        expected_by_mode["import-network"] = expected_network
     if args.mode in expected_by_mode:
         if imports != expected_by_mode[args.mode]:
             sys.exit("Plano rejeitado: as importações diferem do lote Dev aprovado para revisão.")
