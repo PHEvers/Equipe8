@@ -3,7 +3,7 @@ name: equipe8
 services:
   backend:
     image: maven:3.10.2-eclipse-temurin-25-noble
-    working_dir: /workspace/${BACKEND_DIR:-back}
+    working_dir: /workspace/${BACKEND_DIR:-backend}
     command: [mvn, spring-boot:run]
     environment:
       SERVER_ADDRESS: 0.0.0.0

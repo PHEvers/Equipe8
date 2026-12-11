@@ -31,10 +31,11 @@ O **Radar de Iniciativas** reúne dados fictícios de diferentes unidades de neg
 
 | Pasta | Conteúdo |
 | --- | --- |
-| `front/` | Frontend Angular e versão do Node.js |
+| `front/` | Angular do Radar publicado na AWS |
 | `front/flutter/` | Workspace Flutter com aplicativo, API Dart e pacote compartilhado |
-| `back/` | Backend Spring Boot e versão do Java |
-| `devops/` | Docker Compose, proxy de desenvolvimento e scripts de validação |
+| `frontend/` | Novo Angular GMUD em desenvolvimento |
+| `backend/` | Backend Spring Boot, migrations Flyway e testes Maven |
+| `devops/` | Ambiente de desenvolvimento, scripts e [Terraform](devops/terraform/README.md) |
 
 Os workflows do GitHub Actions ficam em `.github/workflows/`.
 
@@ -49,23 +50,22 @@ docker compose -f devops/compose.yaml run --rm --no-deps -T --workdir /workspace
 docker compose -f devops/compose.yaml run --rm --no-deps -T --workdir /workspace frontend node --version
 ```
 
-Os comandos acima conferem o ambiente antes da integração do código da aplicação. O Compose espera um projeto Spring Boot com Maven em `back/` e um projeto Angular CLI em `front/`, com `package-lock.json` e um script `npm start` que execute `ng serve`. Se o time usar outras pastas, defina `BACKEND_DIR` e `FRONTEND_DIR` com caminhos relativos à raiz do repositório.
-
-Para rodar o Hello World do Angular enquanto o backend está em desenvolvimento, suba só o frontend.
+O Compose em `devops/` permite rodar o Angular publicado localmente.
 
 ```bash
 docker compose -f devops/compose.yaml up --no-deps frontend
 ```
 
-Quando os dois projetos estiverem nessas pastas, suba os serviços.
+Para testar o novo Angular GMUD, o Spring Boot e o PostgreSQL juntos, copie `.env.example` para `.env` na raiz e preencha os valores locais. Pare outros serviços que estiverem usando as portas `4200`, `8080` ou `5432` antes de iniciar a stack.
 
 ```bash
-docker compose -f devops/compose.yaml up
+docker compose config --quiet
+docker compose up --build
 ```
 
-- Painel em http://localhost:4200
-- API em http://localhost:8080. No Angular, use caminhos relativos como `/api/initiatives`. O proxy de desenvolvimento encaminha essas chamadas ao backend.
-- Para encerrar e remover os contêineres do projeto, use `docker compose -f devops/compose.yaml down`.
+- Angular GMUD em http://localhost:4200
+- Spring Boot em http://localhost:8080
+- Para encerrar os contêineres do GMUD, use `docker compose down`.
 
 ### Validação sem Docker
 
@@ -86,4 +86,4 @@ Use **Radar Flutter** para abrir a tela de login. A raiz de cada ambiente serve 
 | Dev | `dev` | [Radar Flutter Dev](https://d33qf9ypp0f32m.cloudfront.net/flutter/index.html) | [Angular Dev](https://d33qf9ypp0f32m.cloudfront.net/) | [Health check Dev](https://d33qf9ypp0f32m.cloudfront.net/health) |
 | Produção | `main` | [Radar Flutter Produção](https://d2yrtje8uw8udx.cloudfront.net/flutter/index.html) | [Angular Produção](https://d2yrtje8uw8udx.cloudfront.net/) | [Health check Produção](https://d2yrtje8uw8udx.cloudfront.net/health) |
 
-Cada push em `dev` ou `main` gera um ZIP no GitHub Actions. A publicação do Angular é manual e usa um bucket S3 privado por ambiente, servido por CloudFront com HTTPS e OAC. Consulte o [guia de DevOps](devops/README.md) para ver os recursos da AWS, publicar uma versão e validar o ambiente.
+Cada push em `dev` ou `main` gera dois ZIPs no GitHub Actions. Use `radar-angular-<branch>-<sha>` para publicar o Radar na AWS. O ZIP `gmud-angular-preview-<branch>-<sha>` contém a versão em desenvolvimento para testes. A publicação do Radar é manual e usa um bucket S3 privado por ambiente, servido por CloudFront com HTTPS e OAC. Consulte o [guia de DevOps](devops/README.md) para ver os recursos da AWS, publicar uma versão e validar o ambiente.

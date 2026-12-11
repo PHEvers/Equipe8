@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="pt-PT" data-bs-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GMUD — Grid de Usuários</title>
+
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+    crossorigin="anonymous"
+  />
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+    rel="stylesheet"
+  />
+
+  <style>
+    :root,
+    [data-bs-theme="light"] {
+      --gmud-primary: #1d4ed8;
+      --gmud-primary-soft: rgba(29, 78, 216, 0.1);
+      --gmud-bg-app: #f4f6fa;
+      --gmud-bg-surface: #ffffff;
+      --gmud-bg-sidebar: #ffffff;
+      --gmud-border: #e2e8f0;
+      --gmud-text-muted: #64748b;
+      --gmud-sidebar-width: 264px;
+    }
+
+    [data-bs-theme="dark"] {
+      --gmud-primary: #60a5fa;
+      --gmud-primary-soft: rgba(96, 165, 250, 0.14);
+      --gmud-bg-app: #0b1120;
+      --gmud-bg-surface: #111827;
+      --gmud-bg-sidebar: #0f172a;
+      --gmud-border: #1e293b;
+      --gmud-text-muted: #94a3b8;
+      --gmud-sidebar-width: 264px;
+    }
+
+    body {
+      background-color: var(--gmud-bg-app);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      overflow-x: hidden;
+    }
+
+    .gmud-shell {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    .gmud-sidebar-desktop {
+      width: var(--gmud-sidebar-width);
+      flex-shrink: 0;
+      background-color: var(--gmud-bg-sidebar);
+      border-right: 1px solid var(--gmud-border);
+      display: none;
+      flex-direction: column;
+    }
+
+    @media (min-width: 992px) {
+      .gmud-sidebar-desktop {
+        display: flex;
+      }
+    }
+
+    .gmud-main-wrapper {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .gmud-topbar {
+      background-color: var(--gmud-bg-surface);
+      border-bottom: 1px solid var(--gmud-border);
+      position: sticky;
+      top: 0;
+      z-index: 1020;
+    }
+
+    .gmud-card {
+      background-color: var(--gmud-bg-surface);
+      border: 1px solid var(--gmud-border);
+      border-radius: 0.75rem;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+
+    .gmud-brand-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 0.5rem;
+      background: var(--gmud-primary);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .gmud-nav-link {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0.55rem 0.75rem;
+      border-radius: 0.5rem;
+      color: inherit;
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 500;
+      margin-bottom: 0.15rem;
+    }
+
+    .gmud-nav-link:hover,
+    .gmud-nav-link.active {
+      background-color: var(--gmud-primary-soft);
+      color: var(--gmud-primary);
+      font-weight: 600;
+    }
+
+    .gmud-sort-btn {
+      background: transparent;
+      border: 0;
+      padding: 0;
+      color: inherit;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      cursor: pointer;
+    }
+
+    .gmud-footer {
+      border-top: 1px solid var(--gmud-border);
+      background-color: var(--gmud-bg-surface);
+      color: var(--gmud-text-muted);
+      font-size: 0.82rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="gmud-shell">
+    <!-- Sidebar Desktop -->
+    <aside class="gmud-sidebar-desktop">
+      <div class="p-3 border-bottom d-flex align-items-center gap-2" style="border-color: var(--gmud-border) !important;">
+        <span class="gmud-brand-badge">G</span>
+        <div>
+          <div class="fw-bold lh-1">GMUD</div>
+          <small class="text-body-secondary">Gestão &amp; Governança</small>
+        </div>
+      </div>
+      <div id="sidebarMenuDesktop" class="p-2 flex-grow-1 overflow-auto"></div>
+      <div class="p-3 border-top small text-body-secondary" style="border-color: var(--gmud-border) !important;">
+        <div>2FA / MFA: <span class="badge text-bg-success">Ativo</span></div>
+        <div class="mt-1">Escopo: <strong id="sidebarScopeLabel">—</strong></div>
+      </div>
+    </aside>
+
+    <!-- Offcanvas Mobile -->
+    <div class="offcanvas offcanvas-start d-lg-none" tabindex="-1" id="mobileSidebar" aria-labelledby="mobileSidebarLabel">
+      <div class="offcanvas-header border-bottom">
+        <div class="d-flex align-items-center gap-2" id="mobileSidebarLabel">
+          <span class="gmud-brand-badge">G</span>
+          <span class="fw-bold">GMUD</span>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fechar"></button>
+      </div>
+      <div id="sidebarMenuMobile" class="offcanvas-body p-2"></div>
+    </div>
+
+    <!-- Main -->
+    <div class="gmud-main-wrapper">
+      <header class="gmud-topbar px-3 px-lg-4 py-2 d-flex align-items-center justify-content-between gap-2">
+        <div class="d-flex align-items-center gap-2">
+          <button
+            class="btn btn-outline-secondary btn-sm d-lg-none"
+            type="button"
+            data-bs-toggle="offcanvas"
+            data-bs-target="#mobileSidebar"
+            aria-label="Abrir menu"
+          >
+            <i class="bi bi-list fs-5"></i>
+          </button>
+          <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-0 small">
+              <li class="breadcrumb-item"><a href="#" class="text-decoration-none" onclick="event.preventDefault()">GMUD</a></li>
+              <li class="breadcrumb-item"><a href="#" class="text-decoration-none" onclick="event.preventDefault()">Administração</a></li>
+              <li class="breadcrumb-item active" aria-current="page">Grid de Usuários</li>
+            </ol>
+          </nav>
+        </div>
+
+        <div class="d-flex align-items-center flex-wrap gap-2">
+          <div class="input-group input-group-sm" style="width: auto;">
+            <span class="input-group-text"><i class="bi bi-shield-lock"></i></span>
+            <select id="profileSelect" class="form-select" aria-label="Perfil de demonstração">
+              <option value="admin">Admin (Todas as Unidades)</option>
+              <option value="gestor_blu">Gestor — Blumenau (UG 1)</option>
+              <option value="gestor_sp">Gestor — São Paulo (UG 2)</option>
+            </select>
+          </div>
+
+          <button id="themeToggleBtn" type="button" class="btn btn-outline-secondary btn-sm" title="Alternar tema">
+            <i id="themeIcon" class="bi bi-moon-stars"></i>
+            <span id="themeLabel" class="d-none d-sm-inline ms-1">Dark</span>
+          </button>
+
+          <div class="d-flex align-items-center gap-2 ps-2 border-start">
+            <div class="text-end d-none d-md-block lh-1">
+              <div id="userNameLabel" class="fw-semibold small">Administrator</div>
+              <small id="userRoleLabel" class="text-body-secondary">ROLE_ADMIN</small>
+            </div>
+            <span class="badge text-bg-primary rounded-pill" id="userAvatarBadge">AD</span>
+          </div>
+        </div>
+      </header>
+
+      <main class="container-fluid p-3 p-lg-4 flex-grow-1">
+        <!-- Cabeçalho da Grid -->
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+          <div>
+            <h1 class="h4 fw-bold mb-1">Grid de Usuários</h1>
+            <p class="text-body-secondary small mb-0">
+              Consulta e gestão de utilizadores, perfis de acesso, unidades vinculadas, capacidade e MFA/2FA.
+            </p>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <span id="activeScopeBadge" class="badge text-bg-primary-subtle text-primary border border-primary-subtle px-3 py-2">
+              Escopo: Todas as Unidades
+            </span>
+            <button id="btnNewUser" type="button" class="btn btn-primary btn-sm">
+              <i class="bi bi-plus-lg me-1"></i>Novo
+            </button>
+          </div>
+        </div>
+
+        <!-- Pesquisa Geral + Filtros Avançados -->
+        <section class="gmud-card p-3 mb-3">
+          <div class="row g-3">
+            <div class="col-12 col-lg-4">
+              <label for="searchInput" class="form-label small fw-semibold mb-1">Pesquisa geral</label>
+              <div class="input-group input-group-sm">
+                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                <input
+                  id="searchInput"
+                  type="text"
+                  class="form-control"
+                  placeholder="Buscar por nome, usuário, e-mail ou cargo..."
+                />
+                <button id="clearSearchBtn" type="button" class="btn btn-outline-secondary" title="Limpar pesquisa">
+                  <i class="bi bi-x-lg"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="col-12 col-sm-6 col-lg-2">
+              <label for="unitFilter" class="form-label small fw-semibold mb-1">Unidade de negócio</label>
+              <select id="unitFilter" class="form-select form-select-sm"></select>
+            </div>
+
+            <div class="col-12 col-sm-6 col-lg-2">
+              <label for="roleFilter" class="form-label small fw-semibold mb-1">Perfil (Role)</label>
+              <select id="roleFilter" class="form-select form-select-sm">
+                <option value="">Todos</option>
+                <option value="ROLE_ADMIN">ROLE_ADMIN</option>
+                <option value="ROLE_GESTOR">ROLE_GESTOR</option>
+                <option value="ROLE_USER">ROLE_USER</option>
+              </select>
+            </div>
+
+            <div class="col-12 col-sm-6 col-lg-2">
+              <label for="enabledFilter" class="form-label small fw-semibold mb-1">Estado</label>
+              <select id="enabledFilter" class="form-select form-select-sm">
+                <option value="">Todos</option>
+                <option value="ENABLED">Ativo</option>
+                <option value="DISABLED">Inativo</option>
+              </select>
+            </div>
+
+            <div class="col-12 col-sm-6 col-lg-2">
+              <label for="mfaFilter" class="form-label small fw-semibold mb-1">2FA / MFA</label>
+              <select id="mfaFilter" class="form-select form-select-sm">
+                <option value="">Todos</option>
+                <option value="MFA_ON">MFA Ativo</option>
+                <option value="MFA_OFF">MFA Desativado</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-3 border-top" style="border-color: var(--gmud-border) !important;">
+            <div id="activeFiltersSummary" class="d-flex flex-wrap align-items-center gap-1 small text-body-secondary">
+              Nenhum filtro ativo.
+            </div>
+            <div class="d-flex gap-2">
+              <button id="applyFiltersBtn" type="button" class="btn btn-primary btn-sm">
+                <i class="bi bi-funnel me-1"></i>Filtrar
+              </button>
+              <button id="clearFiltersBtn" type="button" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-eraser me-1"></i>Limpar filtros
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tabela Bootstrap -->
+        <section class="gmud-card overflow-hidden">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+              <thead>
+                <tr>
+                  <th>
+                    <button type="button" class="gmud-sort-btn" data-sort="full_name">
+                      Nome / Usuário <i class="bi bi-arrow-down-up"></i>
+                    </button>
+                  </th>
+                  <th>
+                    <button type="button" class="gmud-sort-btn" data-sort="email">
+                      E-mail <i class="bi bi-arrow-down-up"></i>
+                    </button>
+                  </th>
+                  <th>Unidade(s)</th>
+                  <th>Perfil</th>
+                  <th class="text-end">
+                    <button type="button" class="gmud-sort-btn" data-sort="capacidade_semanal_horas">
+                      Cap./Sem. <i class="bi bi-arrow-down-up"></i>
+                    </button>
+                  </th>
+                  <th class="text-end">
+                    <button type="button" class="gmud-sort-btn" data-sort="taxa_hora_padrao">
+                      Taxa/Hora <i class="bi bi-arrow-down-up"></i>
+                    </button>
+                  </th>
+                  <th>2FA</th>
+                  <th>Estado</th>
+                  <th class="text-center" style="width: 110px;">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="usersTableBody"></tbody>
+            </table>
+          </div>
+
+          <!-- Paginação -->
+          <div class="p-3 border-top d-flex flex-column flex-md-row justify-content-between align-items-center gap-2 small" style="border-color: var(--gmud-border) !important;">
+            <div class="d-flex align-items-center gap-2">
+              <span id="paginationSummary" class="text-body-secondary">Exibindo 0–0 de 0 registros</span>
+              <select id="pageSizeSelect" class="form-select form-select-sm" style="width: auto;" aria-label="Registros por página">
+                <option value="20" selected>20 / pág.</option>
+                <option value="50">50 / pág.</option>
+                <option value="100">100 / pág.</option>
+                <option value="200">200 / pág.</option>
+              </select>
+            </div>
+
+            <nav aria-label="Paginação da Grid de Usuários">
+              <ul class="pagination pagination-sm mb-0" id="paginationControls"></ul>
+            </nav>
+          </div>
+        </section>
+      </main>
+
+      <footer class="gmud-footer px-3 px-lg-4 py-2 d-flex justify-content-between flex-wrap gap-2">
+        <span>GMUD • Grid de Usuários</span>
+        <span>Bootstrap 5.3.9 • Light &amp; Dark Mode</span>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Modal Novo / Editar Usuário -->
+  <div class="modal fade" id="userModal" tabindex="-1" aria-labelledby="userModalLabel" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title h6 fw-bold mb-0" id="userModalLabel">Novo Usuário</h2>
+          <button type="button" class="btn-close" id="userModalCloseBtn" aria-label="Fechar"></button>
+        </div>
+        <form id="userForm" novalidate>
+          <div class="modal-body">
+            <input type="hidden" id="usrId" />
+            <div class="row g-3">
+              <div class="col-12 col-md-6">
+                <label for="usrFullName" class="form-label small fw-semibold">Nome Completo *</label>
+                <input type="text" id="usrFullName" class="form-control form-control-sm" required placeholder="Ex.: Ana Silva" />
+                <div class="invalid-feedback">Informe o nome completo.</div>
+              </div>
+
+              <div class="col-12 col-md-6">
+                <label for="usrUsername" class="form-label small fw-semibold">Usuário (username) *</label>
+                <input type="text" id="usrUsername" class="form-control form-control-sm" required placeholder="Ex.: ana.silva" />
+                <div class="invalid-feedback">Informe o nome de usuário.</div>
+              </div>
+
+              <div class="col-12 col-md-6">
+                <label for="usrEmail" class="form-label small fw-semibold">E-mail *</label>
+                <input type="email" id="usrEmail" class="form-control form-control-sm" required placeholder="nome@nexosoft.com.br" />
+                <div class="invalid-feedback">Informe um e-mail válido.</div>
+              </div>
+
+              <div class="col-12 col-md-6">
+                <label for="usrCargo" class="form-label small fw-semibold">Cargo / Função</label>
+                <input type="text" id="usrCargo" class="form-control form-control-sm" placeholder="Ex.: Desenvolvedora Full Stack Sênior" />
+              </div>
+
+              <div class="col-12 col-md-6">
+                <label for="usrUnidade" class="form-label small fw-semibold">Unidade Principal *</label>
+                <select id="usrUnidade" class="form-select form-select-sm" required>
+                  <option value="1">Blumenau (UG 1)</option>
+                  <option value="2">São Paulo (UG 2)</option>
+                </select>
+              </div>
+
+              <div class="col-12 col-md-6">
+                <label for="usrRole" class="form-label small fw-semibold">Perfil Principal *</label>
+                <select id="usrRole" class="form-select form-select-sm">
+                  <option value="ROLE_USER">ROLE_USER</option>
+                  <option value="ROLE_GESTOR">ROLE_GESTOR</option>
+                  <option value="ROLE_ADMIN">ROLE_ADMIN</option>
+                </select>
+              </div>
+
+              <div class="col-12 col-sm-6">
+                <label for="usrCapacidade" class="form-label small fw-semibold">Capacidade Semanal (h) *</label>
+                <input type="number" id="usrCapacidade" class="form-control form-control-sm" min="1" max="80" step="0.5" required />
+                <div class="invalid-feedback">Informe uma capacidade maior que 0.</div>
+              </div>
+
+              <div class="col-12 col-sm-6">
+                <label for="usrTaxaHora" class="form-label small fw-semibold">Taxa Hora Padrão (BRL)</label>
+                <input type="number" id="usrTaxaHora" class="form-control form-control-sm" min="0" step="5" />
+              </div>
+
+              <div class="col-12 col-sm-6">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="usrMfaEnabled" />
+                  <label class="form-check-label small fw-semibold" for="usrMfaEnabled">
+                    Segundo fator de proteção (2FA / MFA) ativo
+                  </label>
+                </div>
+              </div>
+
+              <div class="col-12 col-sm-6">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="usrEnabled" checked />
+                  <label class="form-check-label small fw-semibold" for="usrEnabled">
+                    Usuário ativo no sistema
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="userCancelBtn">Cancelar</button>
+            <button type="submit" class="btn btn-primary btn-sm" id="userSaveBtn">
+              <i class="bi bi-check2 me-1"></i>Guardar
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Confirmação Exclusão -->
+  <div class="modal fade" id="deleteConfirmModal" tabindex="-1" aria-labelledby="deleteConfirmModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title h6 fw-bold mb-0 text-danger" id="deleteConfirmModalLabel">
+            <i class="bi bi-exclamation-octagon me-1"></i>Confirmar exclusão
+          </h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+        </div>
+        <div class="modal-body small">
+          <p class="mb-2">Tens a certeza de que pretendes excluir este usuário?</p>
+          <div class="p-2 rounded border" style="border-color: var(--gmud-border) !important;">
+            <div><strong>Nome:</strong> <span id="deleteUserName">—</span></div>
+            <div><strong>Usuário / E-mail:</strong> <span id="deleteUserMeta">—</span></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+          <button type="button" class="btn btn-danger btn-sm" id="confirmDeleteBtn">
+            <i class="bi bi-trash3 me-1"></i>Confirmar exclusão
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast de Feedback -->
+  <div class="toast-container position-fixed bottom-0 end-0 p-3">
+    <div id="feedbackToast" class="toast align-items-center border-0" role="alert" aria-live="assertive" aria-atomic="true">
+      <div class="d-flex">
+        <div id="feedbackToastBody" class="toast-body small">Operação concluída.</div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Fechar"></button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
+  <script>
+    const MENU_ITEMS = [
+      { label: "Dashboard", icon: "bi-speedometer2", active: false, permissions: ["DASHBOARD_LER"] },
+      { label: "Grid de Projetos", icon: "bi-kanban", active: false, permissions: ["PROJETO_LER"] },
+      { label: "Grid de Timesheet", icon: "bi-clock-history", active: false, permissions: ["TIMESHEET_LANCAR"] },
+      { label: "Grid de Riscos & Escopo", icon: "bi-exclamation-triangle", active: false, permissions: ["GOVERNANCA_EXECUTIVA"] },
+      { label: "Grid de Unidades", icon: "bi-building", active: false, permissions: ["ADMIN_GERIR"] },
+      { label: "Grid de Usuários", icon: "bi-people", active: true, permissions: ["ADMIN_GERIR"] }
+    ];
+
+    const PROFILES = {
+      admin: {
+        name: "Administrator",
+        role: "ROLE_ADMIN",
+        avatar: "AD",
+        isAdmin: true,
+        allowedUnits: ["ALL", "1", "2"],
+        defaultUnit: "ALL",
+        permissions: ["DASHBOARD_LER", "PROJETO_LER", "TIMESHEET_LANCAR", "GOVERNANCA_EXECUTIVA", "ADMIN_GERIR"]
+      },
+      gestor_blu: {
+        name: "Rafael Almeida",
+        role: "ROLE_GESTOR",
+        avatar: "RA",
+        isAdmin: false,
+        allowedUnits: ["1"],
+        defaultUnit: "1",
+        permissions: ["DASHBOARD_LER", "PROJETO_LER", "TIMESHEET_LANCAR", "GOVERNANCA_EXECUTIVA", "ADMIN_GERIR"]
+      },
+      gestor_sp: {
+        name: "Marcelo Vieira",
+        role: "ROLE_GESTOR",
+        avatar: "MV",
+        isAdmin: false,
+        allowedUnits: ["2"],
+        defaultUnit: "2",
+        permissions: ["DASHBOARD_LER", "PROJETO_LER", "TIMESHEET_LANCAR", "GOVERNANCA_EXECUTIVA", "ADMIN_GERIR"]
+      }
+    };
+
+    const UNITS = {
+      "1": "Blumenau (UG 1)",
+      "2": "São Paulo (UG 2)"
+    };
+
+    let users = [
+      { id: 1, username: "admin", email: "admin@gmud.local", full_name: "Administrator", cargo_funcao: "Administrador do Sistema", unidadeId: "1", allUnits: true, role: "ROLE_ADMIN", capacidade_semanal_horas: 40, taxa_hora_padrao: null, mfa_enabled: true, enabled: true },
+      { id: 2, username: "rafael.almeida", email: "rafael.almeida@nexosoft.com.br", full_name: "Rafael Almeida", cargo_funcao: "Arquiteto de Software", unidadeId: "1", allUnits: false, role: "ROLE_GESTOR", capacidade_semanal_horas: 40, taxa_hora_padrao: 210, mfa_enabled: true, enabled: true },
+      { id: 3, username: "mariana.ferreira", email: "mariana.ferreira@nexosoft.com.br", full_name: "Mariana Ferreira", cargo_funcao: "Product Owner", unidadeId: "1", allUnits: false, role: "ROLE_GESTOR", capacidade_semanal_horas: 40, taxa_hora_padrao: 155, mfa_enabled: true, enabled: true },
+      { id: 4, username: "ana.silva", email: "ana.silva@nexosoft.com.br", full_name: "Ana Silva", cargo_funcao: "Desenvolvedora Full Stack Sênior", unidadeId: "1", allUnits: false, role: "ROLE_USER", capacidade_semanal_horas: 40, taxa_hora_padrao: 165, mfa_enabled: true, enabled: true },
+      { id: 5, username: "bruno.costa", email: "bruno.costa@nexosoft.com.br", full_name: "Bruno Costa", cargo_funcao: "Desenvolvedor Backend Pleno", unidadeId: "1", allUnits: false, role: "ROLE_USER", capacidade_semanal_horas: 40, taxa_hora_padrao: 130, mfa_enabled: false, enabled: true },
+      { id: 6, username: "carla.mendes", email: "carla.mendes@nexosoft.com.br", full_name: "Carla Mendes", cargo_funcao: "Analista de QA Sênior", unidadeId: "1", allUnits: false, role: "ROLE_USER", capacidade_semanal_horas: 40, taxa_hora_padrao: 120, mfa_enabled: false, enabled: true },
+      { id: 7, username: "diego.santos", email: "diego.santos@nexosoft.com.br", full_name: "Diego Santos", cargo_funcao: "Engenheiro DevOps Pleno", unidadeId: "1", allUnits: false, role: "ROLE_USER", capacidade_semanal_horas: 40, taxa_hora_padrao: 145, mfa_enabled: true, enabled: true },
+      { id: 8, username: "marcelo.vieira", email: "marcelo.vieira@nexosoft.com.br", full_name: "Marcelo Vieira", cargo_funcao: "Gestor da Unidade / Arquiteto", unidadeId: "2", allUnits: false, role: "ROLE_GESTOR", capacidade_semanal_horas: 40, taxa_hora_padrao: 200, mfa_enabled: true, enabled: true },
+      { id: 9, username: "ricardo.nogueira", email: "ricardo.nogueira@nexosoft.com.br", full_name: "Ricardo Nogueira", cargo_funcao: "Desenvolvedor Full Stack Sênior", unidadeId: "2", allUnits: false, role: "ROLE_USER", capacidade_semanal_horas: 40, taxa_hora_padrao: 170, mfa_enabled: false, enabled: true },
+      { id: 10, username: "felipe.ramos", email: "felipe.ramos@nexosoft.com.br", full_name: "Felipe Ramos", cargo_funcao: "Desenvolvedor Backend Pleno", unidadeId: "2", allUnits: false, role: "ROLE_USER", capacidade_semanal_horas: 40, taxa_hora_padrao: 135, mfa_enabled: false, enabled: true },
+      { id: 11, username: "camila.duarte", email: "camila.duarte@nexosoft.com.br", full_name: "Camila Duarte", cargo_funcao: "Analista de QA Pleno", unidadeId: "2", allUnits: false, role: "ROLE_USER", capacidade_semanal_horas: 40, taxa_hora_padrao: 115, mfa_enabled: true, enabled: true },
+      { id: 12, username: "beatriz.santos", email: "beatriz.santos@nexosoft.com.br", full_name: "Beatriz Santos", cargo_funcao: "Analista de Suporte N1", unidadeId: "2", allUnits: false, role: "ROLE_USER", capacidade_semanal_horas: 40, taxa_hora_padrao: 90, mfa_enabled: false, enabled: false }
+    ];
+
+    const state = {
+      search: "",
+      unitId: "ALL",
+      role: "",
+      enabled: "",
+      mfa: "",
+      page: 1,
+      size: 20,
+      sortField: "full_name",
+      sortDir: "asc",
+      pendingDeleteId: null,
+      formDirty: false
+    };
+
+    let debounceTimer = null;
+    const userModal = new bootstrap.Modal(document.getElementById("userModal"));
+    const deleteModal = new bootstrap.Modal(document.getElementById("deleteConfirmModal"));
+    const feedbackToast = new bootstrap.Toast(document.getElementById("feedbackToast"), { delay: 2800 });
+
+    const formatBRL = (val) =>
+      val == null
+        ? "—"
+        : new Intl.NumberFormat("pt-PT", { style: "currency", currency: "BRL", minimumFractionDigits: 2 }).format(val);
+
+    function showFeedback(message, variant = "success") {
+      const el = document.getElementById("feedbackToast");
+      el.className = `toast align-items-center border-0 text-bg-${variant}`;
+      document.getElementById("feedbackToastBody").textContent = message;
+      feedbackToast.show();
+    }
+
+    function renderMenu(profile) {
+      const html = MENU_ITEMS.filter((item) => item.permissions.some((p) => profile.permissions.includes(p)))
+        .map(
+          (item) => `
+          <a href="#" class="gmud-nav-link ${item.active ? "active" : ""}" onclick="event.preventDefault()">
+            <i class="bi ${item.icon}"></i>
+            <span>${item.label}</span>
+          </a>`
+        )
+        .join("");
+      document.getElementById("sidebarMenuDesktop").innerHTML = html;
+      document.getElementById("sidebarMenuMobile").innerHTML = html;
+    }
+
+    function configureUnitSelect(profile) {
+      const select = document.getElementById("unitFilter");
+      select.innerHTML = "";
+
+      if (profile.isAdmin) {
+        const optAll = document.createElement("option");
+        optAll.value = "ALL";
+        optAll.textContent = "Todas as Unidades";
+        select.appendChild(optAll);
+      }
+
+      profile.allowedUnits
+        .filter((id) => id !== "ALL")
+        .forEach((id) => {
+          const opt = document.createElement("option");
+          opt.value = id;
+          opt.textContent = UNITS[id];
+          select.appendChild(opt);
+        });
+
+      state.unitId = profile.defaultUnit;
+      select.value = state.unitId;
+      select.disabled = !profile.isAdmin && profile.allowedUnits.length === 1;
+    }
+
+    function getFilteredSortedUsers() {
+      const q = state.search.trim().toLowerCase();
+
+      const filtered = users.filter((u) => {
+        if (state.unitId !== "ALL" && !u.allUnits && u.unidadeId !== state.unitId) return false;
+        if (state.role && u.role !== state.role) return false;
+        if (state.enabled === "ENABLED" && !u.enabled) return false;
+        if (state.enabled === "DISABLED" && u.enabled) return false;
+        if (state.mfa === "MFA_ON" && !u.mfa_enabled) return false;
+        if (state.mfa === "MFA_OFF" && u.mfa_enabled) return false;
+
+        if (q) {
+          const unitLabel = u.allUnits ? "todas as unidades" : UNITS[u.unidadeId];
+          const hay = `${u.full_name} ${u.username} ${u.email} ${u.cargo_funcao || ""} ${u.role} ${unitLabel}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      filtered.sort((a, b) => {
+        const valA = a[state.sortField] ?? "";
+        const valB = b[state.sortField] ?? "";
+        const cmp =
+          typeof valA === "number" && typeof valB === "number"
+            ? valA - valB
+            : String(valA).localeCompare(String(valB), "pt");
+        return state.sortDir === "asc" ? cmp : -cmp;
+      });
+
+      return filtered;
+    }
+
+    function renderActiveFiltersSummary() {
+      const chips = [];
+      if (state.unitId !== "ALL") chips.push(`Unidade: ${UNITS[state.unitId]}`);
+      if (state.role) chips.push(`Perfil: ${state.role}`);
+      if (state.enabled) chips.push(state.enabled === "ENABLED" ? "Ativos" : "Inativos");
+      if (state.mfa) chips.push(state.mfa === "MFA_ON" ? "2FA Ativo" : "2FA Desativado");
+      if (state.search.trim()) chips.push(`Pesquisa: "${state.search.trim()}"`);
+
+      const summaryEl = document.getElementById("activeFiltersSummary");
+      summaryEl.innerHTML =
+        chips.length === 0
+          ? `<span>Nenhum filtro ativo.</span>`
+          : chips.map((c) => `<span class="badge text-bg-secondary-subtle text-body border">${c}</span>`).join("");
+    }
+
+    function roleBadge(role) {
+      const map = {
+        ROLE_ADMIN: "text-bg-danger",
+        ROLE_GESTOR: "text-bg-primary",
+        ROLE_USER: "text-bg-secondary"
+      };
+      return `<span class="badge ${map[role] || "text-bg-secondary"}">${role}</span>`;
+    }
+
+    function renderGrid() {
+      const profile = PROFILES[document.getElementById("profileSelect").value];
+      document.getElementById("userNameLabel").textContent = profile.name;
+      document.getElementById("userRoleLabel").textContent = profile.role;
+      document.getElementById("userAvatarBadge").textContent = profile.avatar;
+
+      const scopeText = state.unitId === "ALL" ? "Escopo: Todas as Unidades" : `Escopo: ${UNITS[state.unitId]}`;
+      document.getElementById("activeScopeBadge").textContent = scopeText;
+      document.getElementById("sidebarScopeLabel").textContent = state.unitId === "ALL" ? "Consolidado" : UNITS[state.unitId];
+
+      renderActiveFiltersSummary();
+
+      const allFiltered = getFilteredSortedUsers();
+      const totalElements = allFiltered.length;
+      const totalPages = Math.max(1, Math.ceil(totalElements / state.size));
+      if (state.page > totalPages) state.page = totalPages;
+
+      const startIdx = (state.page - 1) * state.size;
+      const pageItems = allFiltered.slice(startIdx, startIdx + state.size);
+
+      const tbody = document.getElementById("usersTableBody");
+      if (pageItems.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="9" class="text-center py-5 text-body-secondary">
+              <i class="bi bi-people fs-4 d-block mb-1"></i>
+              Nenhum usuário encontrado para os critérios selecionados.
+            </td>
+          </tr>`;
+      } else {
+        tbody.innerHTML = pageItems
+          .map(
+            (u) => `
+            <tr>
+              <td>
+                <div class="fw-semibold">${u.full_name}</div>
+                <div class="text-body-secondary">@${u.username}${u.cargo_funcao ? ` • ${u.cargo_funcao}` : ""}</div>
+              </td>
+              <td>${u.email}</td>
+              <td class="text-nowrap">${u.allUnits ? '<span class="badge text-bg-info-subtle text-info-emphasis">Todas</span>' : UNITS[u.unidadeId]}</td>
+              <td class="text-nowrap">${roleBadge(u.role)}</td>
+              <td class="text-end text-nowrap">${u.capacidade_semanal_horas}h</td>
+              <td class="text-end text-nowrap">${formatBRL(u.taxa_hora_padrao)}</td>
+              <td class="text-nowrap">
+                ${u.mfa_enabled
+                  ? '<span class="badge text-bg-success-subtle text-success border border-success-subtle">Ativo</span>'
+                  : '<span class="badge text-bg-secondary-subtle text-body-secondary">Não</span>'}
+              </td>
+              <td class="text-nowrap">
+                ${u.enabled
+                  ? '<span class="badge text-bg-success">Ativo</span>'
+                  : '<span class="badge text-bg-secondary">Inativo</span>'}
+              </td>
+              <td class="text-center text-nowrap">
+                <button type="button" class="btn btn-outline-primary btn-sm me-1" title="Editar" onclick="openEditModal(${u.id})">
+                  <i class="bi bi-pencil"></i>
+                </button>
+                <button type="button" class="btn btn-outline-danger btn-sm" title="Excluir" onclick="openDeleteModal(${u.id})">
+                  <i class="bi bi-trash3"></i>
+                </button>
+              </td>
+            </tr>`
+          )
+          .join("");
+      }
+
+      const fromItem = totalElements === 0 ? 0 : startIdx + 1;
+      const toItem = startIdx + pageItems.length;
+      document.getElementById("paginationSummary").textContent = `Exibindo ${fromItem}–${toItem} de ${totalElements} registros`;
+
+      renderPaginationControls(totalPages);
+    }
+
+    function renderPaginationControls(totalPages) {
+      const ul = document.getElementById("paginationControls");
+      const current = state.page;
+      const pages = [];
+
+      const addPageBtn = (label, pageNum, disabled = false, active = false, ariaLabel = "") => {
+        pages.push(`
+          <li class="page-item ${disabled ? "disabled" : ""} ${active ? "active" : ""}">
+            <button type="button" class="page-link" ${disabled ? "disabled" : ""} aria-label="${ariaLabel || label}" onclick="goToPage(${pageNum})">${label}</button>
+          </li>
+        `);
+      };
+
+      addPageBtn("&laquo;", 1, current === 1, false, "Primeira página");
+      addPageBtn("&lsaquo;", Math.max(1, current - 1), current === 1, false, "Página anterior");
+
+      for (let i = 1; i <= totalPages; i++) {
+        addPageBtn(String(i), i, false, i === current);
+      }
+
+      addPageBtn("&rsaquo;", Math.min(totalPages, current + 1), current === totalPages, false, "Próxima página");
+      addPageBtn("&raquo;", totalPages, current === totalPages, false, "Última página");
+
+      ul.innerHTML = pages.join("");
+    }
+
+    function goToPage(pageNum) {
+      state.page = pageNum;
+      renderGrid();
+    }
+
+    function openNewModal() {
+      document.getElementById("userModalLabel").textContent = "Novo Usuário";
+      document.getElementById("userForm").reset();
+      document.getElementById("userForm").classList.remove("was-validated");
+      document.getElementById("usrId").value = "";
+      if (state.unitId !== "ALL") document.getElementById("usrUnidade").value = state.unitId;
+      document.getElementById("usrRole").value = "ROLE_USER";
+      document.getElementById("usrCapacidade").value = "40";
+      document.getElementById("usrTaxaHora").value = "";
+      document.getElementById("usrMfaEnabled").checked = false;
+      document.getElementById("usrEnabled").checked = true;
+      state.formDirty = false;
+      userModal.show();
+    }
+
+    function openEditModal(id) {
+      const u = users.find((item) => item.id === id);
+      if (!u) return;
+      document.getElementById("userModalLabel").textContent = `Editar Usuário — @${u.username}`;
+      document.getElementById("userForm").classList.remove("was-validated");
+      document.getElementById("usrId").value = String(u.id);
+      document.getElementById("usrFullName").value = u.full_name;
+      document.getElementById("usrUsername").value = u.username;
+      document.getElementById("usrEmail").value = u.email;
+      document.getElementById("usrCargo").value = u.cargo_funcao || "";
+      document.getElementById("usrUnidade").value = u.unidadeId;
+      document.getElementById("usrRole").value = u.role;
+      document.getElementById("usrCapacidade").value = String(u.capacidade_semanal_horas);
+      document.getElementById("usrTaxaHora").value = u.taxa_hora_padrao != null ? String(u.taxa_hora_padrao) : "";
+      document.getElementById("usrMfaEnabled").checked = Boolean(u.mfa_enabled);
+      document.getElementById("usrEnabled").checked = Boolean(u.enabled);
+      state.formDirty = false;
+      userModal.show();
+    }
+
+    function tryCloseModal() {
+      if (state.formDirty && !confirm("Existem alterações não guardadas. Desejas fechar mesmo assim?")) return;
+      state.formDirty = false;
+      userModal.hide();
+    }
+
+    document.getElementById("userForm").addEventListener("input", () => (state.formDirty = true));
+    document.getElementById("userModalCloseBtn").addEventListener("click", tryCloseModal);
+    document.getElementById("userCancelBtn").addEventListener("click", tryCloseModal);
+
+    document.getElementById("userForm").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      form.classList.add("was-validated");
+      if (!form.checkValidity()) return;
+
+      const saveBtn = document.getElementById("userSaveBtn");
+      saveBtn.disabled = true;
+
+      const taxaRaw = document.getElementById("usrTaxaHora").value;
+      const role = document.getElementById("usrRole").value;
+
+      const payload = {
+        full_name: document.getElementById("usrFullName").value.trim(),
+        username: document.getElementById("usrUsername").value.trim(),
+        email: document.getElementById("usrEmail").value.trim(),
+        cargo_funcao: document.getElementById("usrCargo").value.trim() || null,
+        unidadeId: document.getElementById("usrUnidade").value,
+        allUnits: role === "ROLE_ADMIN",
+        role,
+        capacidade_semanal_horas: Number(document.getElementById("usrCapacidade").value),
+        taxa_hora_padrao: taxaRaw === "" ? null : Number(taxaRaw),
+        mfa_enabled: document.getElementById("usrMfaEnabled").checked,
+        enabled: document.getElementById("usrEnabled").checked
+      };
+
+      const idVal = document.getElementById("usrId").value;
+      if (idVal) {
+        const idx = users.findIndex((item) => item.id === Number(idVal));
+        if (idx !== -1) users[idx] = { ...users[idx], ...payload };
+        showFeedback(`Usuário @${payload.username} atualizado com sucesso.`);
+      } else {
+        const nextId = users.reduce((max, item) => Math.max(max, item.id), 0) + 1;
+        users.unshift({ id: nextId, ...payload });
+        state.page = 1;
+        showFeedback(`Usuário @${payload.username} criado com sucesso.`);
+      }
+
+      saveBtn.disabled = false;
+      state.formDirty = false;
+      userModal.hide();
+      renderGrid();
+    });
+
+    function openDeleteModal(id) {
+      const u = users.find((item) => item.id === id);
+      if (!u) return;
+      state.pendingDeleteId = id;
+      document.getElementById("deleteUserName").textContent = u.full_name;
+      document.getElementById("deleteUserMeta").textContent = `@${u.username} • ${u.email}`;
+      deleteModal.show();
+    }
+
+    document.getElementById("confirmDeleteBtn").addEventListener("click", () => {
+      if (state.pendingDeleteId === null) return;
+      const btn = document.getElementById("confirmDeleteBtn");
+      btn.disabled = true;
+
+      const removed = users.find((item) => item.id === state.pendingDeleteId);
+      users = users.filter((item) => item.id !== state.pendingDeleteId);
+      state.pendingDeleteId = null;
+
+      btn.disabled = false;
+      deleteModal.hide();
+      showFeedback(`Usuário ${removed ? `@${removed.username}` : ""} excluído.`, "warning");
+      renderGrid();
+    });
+
+    // Ordenação
+    document.querySelectorAll(".gmud-sort-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const field = btn.getAttribute("data-sort");
+        if (state.sortField === field) {
+          state.sortDir = state.sortDir === "asc" ? "desc" : "asc";
+        } else {
+          state.sortField = field;
+          state.sortDir = "asc";
+        }
+        renderGrid();
+      });
+    });
+
+    // Pesquisa com debounce
+    document.getElementById("searchInput").addEventListener("input", (e) => {
+      clearTimeout(debounceTimer);
+      const val = e.target.value;
+      debounceTimer = setTimeout(() => {
+        state.search = val;
+        state.page = 1;
+        renderGrid();
+      }, 300);
+    });
+
+    document.getElementById("clearSearchBtn").addEventListener("click", () => {
+      document.getElementById("searchInput").value = "";
+      state.search = "";
+      state.page = 1;
+      renderGrid();
+    });
+
+    // Filtros
+    document.getElementById("applyFiltersBtn").addEventListener("click", () => {
+      state.unitId = document.getElementById("unitFilter").value;
+      state.role = document.getElementById("roleFilter").value;
+      state.enabled = document.getElementById("enabledFilter").value;
+      state.mfa = document.getElementById("mfaFilter").value;
+      state.page = 1;
+      renderGrid();
+    });
+
+    document.getElementById("clearFiltersBtn").addEventListener("click", () => {
+      const profile = PROFILES[document.getElementById("profileSelect").value];
+      state.unitId = profile.defaultUnit;
+      state.role = "";
+      state.enabled = "";
+      state.mfa = "";
+      state.search = "";
+      state.page = 1;
+      document.getElementById("unitFilter").value = state.unitId;
+      document.getElementById("roleFilter").value = "";
+      document.getElementById("enabledFilter").value = "";
+      document.getElementById("mfaFilter").value = "";
+      document.getElementById("searchInput").value = "";
+      renderGrid();
+    });
+
+    document.getElementById("pageSizeSelect").addEventListener("change", (e) => {
+      state.size = Number(e.target.value);
+      state.page = 1;
+      renderGrid();
+    });
+
+    document.getElementById("btnNewUser").addEventListener("click", openNewModal);
+
+    document.getElementById("profileSelect").addEventListener("change", () => {
+      const profile = PROFILES[document.getElementById("profileSelect").value];
+      renderMenu(profile);
+      configureUnitSelect(profile);
+      state.page = 1;
+      renderGrid();
+    });
+
+    document.getElementById("themeToggleBtn").addEventListener("click", () => {
+      const htmlEl = document.documentElement;
+      const isDark = htmlEl.getAttribute("data-bs-theme") === "dark";
+      const nextTheme = isDark ? "light" : "dark";
+      htmlEl.setAttribute("data-bs-theme", nextTheme);
+      document.getElementById("themeIcon").className = nextTheme === "dark" ? "bi bi-sun" : "bi bi-moon-stars";
+      document.getElementById("themeLabel").textContent = nextTheme === "dark" ? "Light" : "Dark";
+    });
+
+    const initialProfile = PROFILES[document.getElementById("profileSelect").value];
+    renderMenu(initialProfile);
+    configureUnitSelect(initialProfile);
+    renderGrid();
+  </script>
+</body>
+</html>

@@ -6,11 +6,13 @@ on:
     paths:
       - 'front/flutter/**'
       - 'flutter/**'
+      - '.github/workflows/ci.yml'
       - '.github/workflows/flutter-ci.yml'
   push:
     branches: [dev, main]
     paths:
       - 'front/flutter/**'
+      - '.github/workflows/ci.yml'
       - '.github/workflows/flutter-ci.yml'
 
 permissions:

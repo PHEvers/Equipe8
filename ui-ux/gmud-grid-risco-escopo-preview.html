@@ -1,0 +1,1356 @@
+<!DOCTYPE html>
+<html lang="pt-PT" data-bs-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GMUD — Grid de Riscos &amp; Sobreposição de Escopo</title>
+
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+    crossorigin="anonymous"
+  />
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+    rel="stylesheet"
+  />
+
+  <style>
+    :root,
+    [data-bs-theme="light"] {
+      --gmud-primary: #1d4ed8;
+      --gmud-primary-soft: rgba(29, 78, 216, 0.1);
+      --gmud-bg-app: #f4f6fa;
+      --gmud-bg-surface: #ffffff;
+      --gmud-bg-sidebar: #ffffff;
+      --gmud-border: #e2e8f0;
+      --gmud-text-muted: #64748b;
+      --gmud-sidebar-width: 264px;
+    }
+
+    [data-bs-theme="dark"] {
+      --gmud-primary: #60a5fa;
+      --gmud-primary-soft: rgba(96, 165, 250, 0.14);
+      --gmud-bg-app: #0b1120;
+      --gmud-bg-surface: #111827;
+      --gmud-bg-sidebar: #0f172a;
+      --gmud-border: #1e293b;
+      --gmud-text-muted: #94a3b8;
+      --gmud-sidebar-width: 264px;
+    }
+
+    body {
+      background-color: var(--gmud-bg-app);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      overflow-x: hidden;
+    }
+
+    .gmud-shell {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    .gmud-sidebar-desktop {
+      width: var(--gmud-sidebar-width);
+      flex-shrink: 0;
+      background-color: var(--gmud-bg-sidebar);
+      border-right: 1px solid var(--gmud-border);
+      display: none;
+      flex-direction: column;
+    }
+
+    @media (min-width: 992px) {
+      .gmud-sidebar-desktop {
+        display: flex;
+      }
+    }
+
+    .gmud-main-wrapper {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .gmud-topbar {
+      background-color: var(--gmud-bg-surface);
+      border-bottom: 1px solid var(--gmud-border);
+      position: sticky;
+      top: 0;
+      z-index: 1020;
+    }
+
+    .gmud-card {
+      background-color: var(--gmud-bg-surface);
+      border: 1px solid var(--gmud-border);
+      border-radius: 0.75rem;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+
+    .gmud-brand-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 0.5rem;
+      background: var(--gmud-primary);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .gmud-nav-link {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0.55rem 0.75rem;
+      border-radius: 0.5rem;
+      color: inherit;
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 500;
+      margin-bottom: 0.15rem;
+    }
+
+    .gmud-nav-link:hover,
+    .gmud-nav-link.active {
+      background-color: var(--gmud-primary-soft);
+      color: var(--gmud-primary);
+      font-weight: 600;
+    }
+
+    .gmud-sort-btn {
+      background: transparent;
+      border: 0;
+      padding: 0;
+      color: inherit;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      cursor: pointer;
+    }
+
+    .gmud-footer {
+      border-top: 1px solid var(--gmud-border);
+      background-color: var(--gmud-bg-surface);
+      color: var(--gmud-text-muted);
+      font-size: 0.82rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="gmud-shell">
+    <!-- Sidebar Desktop -->
+    <aside class="gmud-sidebar-desktop">
+      <div class="p-3 border-bottom d-flex align-items-center gap-2" style="border-color: var(--gmud-border) !important;">
+        <span class="gmud-brand-badge">G</span>
+        <div>
+          <div class="fw-bold lh-1">GMUD</div>
+          <small class="text-body-secondary">Gestão &amp; Governança</small>
+        </div>
+      </div>
+      <div id="sidebarMenuDesktop" class="p-2 flex-grow-1 overflow-auto"></div>
+      <div class="p-3 border-top small text-body-secondary" style="border-color: var(--gmud-border) !important;">
+        <div>2FA / MFA: <span class="badge text-bg-success">Ativo</span></div>
+        <div class="mt-1">Escopo: <strong id="sidebarScopeLabel">—</strong></div>
+      </div>
+    </aside>
+
+    <!-- Offcanvas Mobile -->
+    <div class="offcanvas offcanvas-start d-lg-none" tabindex="-1" id="mobileSidebar" aria-labelledby="mobileSidebarLabel">
+      <div class="offcanvas-header border-bottom">
+        <div class="d-flex align-items-center gap-2" id="mobileSidebarLabel">
+          <span class="gmud-brand-badge">G</span>
+          <span class="fw-bold">GMUD</span>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fechar"></button>
+      </div>
+      <div id="sidebarMenuMobile" class="offcanvas-body p-2"></div>
+    </div>
+
+    <!-- Main -->
+    <div class="gmud-main-wrapper">
+      <header class="gmud-topbar px-3 px-lg-4 py-2 d-flex align-items-center justify-content-between gap-2">
+        <div class="d-flex align-items-center gap-2">
+          <button
+            class="btn btn-outline-secondary btn-sm d-lg-none"
+            type="button"
+            data-bs-toggle="offcanvas"
+            data-bs-target="#mobileSidebar"
+            aria-label="Abrir menu"
+          >
+            <i class="bi bi-list fs-5"></i>
+          </button>
+          <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-0 small">
+              <li class="breadcrumb-item"><a href="#" class="text-decoration-none" onclick="event.preventDefault()">GMUD</a></li>
+              <li class="breadcrumb-item"><a href="#" class="text-decoration-none" onclick="event.preventDefault()">Governança</a></li>
+              <li class="breadcrumb-item active" aria-current="page">Grid de Riscos &amp; Escopo</li>
+            </ol>
+          </nav>
+        </div>
+
+        <div class="d-flex align-items-center flex-wrap gap-2">
+          <div class="input-group input-group-sm" style="width: auto;">
+            <span class="input-group-text"><i class="bi bi-shield-lock"></i></span>
+            <select id="profileSelect" class="form-select" aria-label="Perfil de demonstração">
+              <option value="admin">Admin (Todas as Unidades)</option>
+              <option value="gestor_blu">Gestor — Blumenau (UG 1)</option>
+              <option value="gestor_sp">Gestor — São Paulo (UG 2)</option>
+            </select>
+          </div>
+
+          <button id="themeToggleBtn" type="button" class="btn btn-outline-secondary btn-sm" title="Alternar tema">
+            <i id="themeIcon" class="bi bi-moon-stars"></i>
+            <span id="themeLabel" class="d-none d-sm-inline ms-1">Dark</span>
+          </button>
+
+          <div class="d-flex align-items-center gap-2 ps-2 border-start">
+            <div class="text-end d-none d-md-block lh-1">
+              <div id="userNameLabel" class="fw-semibold small">Administrator</div>
+              <small id="userRoleLabel" class="text-body-secondary">ROLE_ADMIN</small>
+            </div>
+            <span class="badge text-bg-primary rounded-pill" id="userAvatarBadge">AD</span>
+          </div>
+        </div>
+      </header>
+
+      <main class="container-fluid p-3 p-lg-4 flex-grow-1">
+        <!-- Cabeçalho da Grid -->
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+          <div>
+            <h1 id="pageTitle" class="h4 fw-bold mb-1">Grid de Riscos do Projeto</h1>
+            <p id="pageSubtitle" class="text-body-secondary small mb-0">
+              Monitorização de riscos, severidade, causa raiz, dias parado e ações mitigadoras.
+            </p>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <span id="activeScopeBadge" class="badge text-bg-primary-subtle text-primary border border-primary-subtle px-3 py-2">
+              Escopo: Todas as Unidades
+            </span>
+            <button id="btnNewItem" type="button" class="btn btn-primary btn-sm">
+              <i class="bi bi-plus-lg me-1"></i>Novo
+            </button>
+          </div>
+        </div>
+
+        <!-- Alternância entre Riscos e Sobreposição de Escopo -->
+        <ul class="nav nav-tabs mb-3">
+          <li class="nav-item">
+            <button type="button" class="nav-link active fw-semibold" id="tabRisks">
+              <i class="bi bi-exclamation-triangle me-1"></i>Grid de Riscos
+            </button>
+          </li>
+          <li class="nav-item">
+            <button type="button" class="nav-link fw-semibold" id="tabOverlaps">
+              <i class="bi bi-layers me-1"></i>Grid de Sobreposição de Escopo
+            </button>
+          </li>
+        </ul>
+
+        <!-- Pesquisa Geral + Filtros Avançados -->
+        <section class="gmud-card p-3 mb-3">
+          <div class="row g-3">
+            <div class="col-12 col-lg-4">
+              <label for="searchInput" class="form-label small fw-semibold mb-1">Pesquisa geral</label>
+              <div class="input-group input-group-sm">
+                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                <input
+                  id="searchInput"
+                  type="text"
+                  class="form-control"
+                  placeholder="Buscar por projeto, título, causa ou análise..."
+                />
+                <button id="clearSearchBtn" type="button" class="btn btn-outline-secondary" title="Limpar pesquisa">
+                  <i class="bi bi-x-lg"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="col-12 col-sm-6 col-lg-3">
+              <label for="unitFilter" class="form-label small fw-semibold mb-1">Unidade de negócio</label>
+              <select id="unitFilter" class="form-select form-select-sm"></select>
+            </div>
+
+            <div class="col-12 col-sm-6 col-lg-2">
+              <label for="statusFilter" class="form-label small fw-semibold mb-1">Status</label>
+              <select id="statusFilter" class="form-select form-select-sm"></select>
+            </div>
+
+            <div class="col-12 col-sm-6 col-lg-3">
+              <label for="extraFilter" id="extraFilterLabel" class="form-label small fw-semibold mb-1">Severidade</label>
+              <select id="extraFilter" class="form-select form-select-sm"></select>
+            </div>
+          </div>
+
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3 pt-3 border-top" style="border-color: var(--gmud-border) !important;">
+            <div id="activeFiltersSummary" class="d-flex flex-wrap align-items-center gap-1 small text-body-secondary">
+              Nenhum filtro ativo.
+            </div>
+            <div class="d-flex gap-2">
+              <button id="applyFiltersBtn" type="button" class="btn btn-primary btn-sm">
+                <i class="bi bi-funnel me-1"></i>Filtrar
+              </button>
+              <button id="clearFiltersBtn" type="button" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-eraser me-1"></i>Limpar filtros
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tabela Bootstrap -->
+        <section class="gmud-card overflow-hidden">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+              <thead id="gridTableHead"></thead>
+              <tbody id="gridTableBody"></tbody>
+            </table>
+          </div>
+
+          <!-- Paginação -->
+          <div class="p-3 border-top d-flex flex-column flex-md-row justify-content-between align-items-center gap-2 small" style="border-color: var(--gmud-border) !important;">
+            <div class="d-flex align-items-center gap-2">
+              <span id="paginationSummary" class="text-body-secondary">Exibindo 0–0 de 0 registros</span>
+              <select id="pageSizeSelect" class="form-select form-select-sm" style="width: auto;" aria-label="Registros por página">
+                <option value="20" selected>20 / pág.</option>
+                <option value="50">50 / pág.</option>
+                <option value="100">100 / pág.</option>
+                <option value="200">200 / pág.</option>
+              </select>
+            </div>
+
+            <nav aria-label="Paginação">
+              <ul class="pagination pagination-sm mb-0" id="paginationControls"></ul>
+            </nav>
+          </div>
+        </section>
+      </main>
+
+      <footer class="gmud-footer px-3 px-lg-4 py-2 d-flex justify-content-between flex-wrap gap-2">
+        <span>GMUD • Governança Executiva</span>
+        <span>Bootstrap 5.3.9 • Light &amp; Dark Mode</span>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Modal Novo / Editar Risco -->
+  <div class="modal fade" id="riskModal" tabindex="-1" aria-labelledby="riskModalLabel" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title h6 fw-bold mb-0" id="riskModalLabel">Novo Risco de Projeto</h2>
+          <button type="button" class="btn-close" id="riskModalCloseBtn" aria-label="Fechar"></button>
+        </div>
+        <form id="riskForm" novalidate>
+          <div class="modal-body">
+            <input type="hidden" id="riskId" />
+            <div class="row g-3">
+              <div class="col-12 col-md-4">
+                <label for="riskUnidade" class="form-label small fw-semibold">Unidade *</label>
+                <select id="riskUnidade" class="form-select form-select-sm" required>
+                  <option value="1">Blumenau (UG 1)</option>
+                  <option value="2">São Paulo (UG 2)</option>
+                </select>
+              </div>
+
+              <div class="col-12 col-md-8">
+                <label for="riskProjeto" class="form-label small fw-semibold">Projeto *</label>
+                <input type="text" id="riskProjeto" class="form-control form-control-sm" required placeholder="Ex.: PRJ-1302 — ERP Logístico WMS" />
+                <div class="invalid-feedback">Informe o projeto.</div>
+              </div>
+
+              <div class="col-12">
+                <label for="riskTitulo" class="form-label small fw-semibold">Título do Risco *</label>
+                <input type="text" id="riskTitulo" class="form-control form-control-sm" required placeholder="Título objetivo do risco" />
+                <div class="invalid-feedback">Informe o título do risco.</div>
+              </div>
+
+              <div class="col-12 col-sm-6 col-md-4">
+                <label for="riskSeveridade" class="form-label small fw-semibold">Severidade *</label>
+                <select id="riskSeveridade" class="form-select form-select-sm">
+                  <option value="BAIXA">BAIXA</option>
+                  <option value="MEDIA">MEDIA</option>
+                  <option value="ALTA">ALTA</option>
+                  <option value="CRITICA">CRITICA</option>
+                </select>
+              </div>
+
+              <div class="col-12 col-sm-6 col-md-4">
+                <label for="riskStatus" class="form-label small fw-semibold">Status *</label>
+                <select id="riskStatus" class="form-select form-select-sm">
+                  <option value="ABERTO">ABERTO</option>
+                  <option value="MITIGANDO">MITIGANDO</option>
+                  <option value="RESOLVIDO">RESOLVIDO</option>
+                  <option value="ACEITO">ACEITO</option>
+                </select>
+              </div>
+
+              <div class="col-12 col-sm-6 col-md-4">
+                <label for="riskDiasParado" class="form-label small fw-semibold">Dias Parado *</label>
+                <input type="number" id="riskDiasParado" class="form-control form-control-sm" min="0" step="1" required />
+                <div class="invalid-feedback">Informe um número igual ou maior que 0.</div>
+              </div>
+
+              <div class="col-12 col-md-6">
+                <label for="riskCausaRaiz" class="form-label small fw-semibold">Causa Raiz *</label>
+                <select id="riskCausaRaiz" class="form-select form-select-sm">
+                  <option value="DEPENDENCIA_EXTERNA">DEPENDENCIA_EXTERNA</option>
+                  <option value="QUALIDADE_TECNICA">QUALIDADE_TECNICA</option>
+                  <option value="ESCOPO">ESCOPO</option>
+                  <option value="CAPACIDADE">CAPACIDADE</option>
+                </select>
+              </div>
+
+              <div class="col-12 col-md-6">
+                <label for="riskImpacto" class="form-label small fw-semibold">Impacto *</label>
+                <input type="text" id="riskImpacto" class="form-control form-control-sm" required placeholder="Impacto no prazo, custo ou operação" />
+                <div class="invalid-feedback">Informe o impacto.</div>
+              </div>
+
+              <div class="col-12">
+                <label for="riskAcao" class="form-label small fw-semibold">Ação Sugerida *</label>
+                <textarea id="riskAcao" rows="2" class="form-control form-control-sm" required placeholder="Plano de mitigação ou ação imediata..."></textarea>
+                <div class="invalid-feedback">Informe a ação sugerida.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="riskCancelBtn">Cancelar</button>
+            <button type="submit" class="btn btn-primary btn-sm" id="riskSaveBtn">
+              <i class="bi bi-check2 me-1"></i>Guardar
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Novo / Editar Sobreposição de Escopo -->
+  <div class="modal fade" id="overlapModal" tabindex="-1" aria-labelledby="overlapModalLabel" aria-hidden="true" data-bs-backdrop="static">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title h6 fw-bold mb-0" id="overlapModalLabel">Nova Sobreposição de Escopo</h2>
+          <button type="button" class="btn-close" id="overlapModalCloseBtn" aria-label="Fechar"></button>
+        </div>
+        <form id="overlapForm" novalidate>
+          <div class="modal-body">
+            <input type="hidden" id="overlapId" />
+            <div class="row g-3">
+              <div class="col-12 col-md-4">
+                <label for="overlapUnidade" class="form-label small fw-semibold">Unidade *</label>
+                <select id="overlapUnidade" class="form-select form-select-sm" required>
+                  <option value="1">Blumenau (UG 1)</option>
+                  <option value="2">São Paulo (UG 2)</option>
+                </select>
+              </div>
+
+              <div class="col-12 col-md-4">
+                <label for="overlapOrigem" class="form-label small fw-semibold">Projeto Origem *</label>
+                <input type="text" id="overlapOrigem" class="form-control form-control-sm" required placeholder="Ex.: PRJ-1101" />
+                <div class="invalid-feedback">Informe o projeto de origem.</div>
+              </div>
+
+              <div class="col-12 col-md-4">
+                <label for="overlapDestino" class="form-label small fw-semibold">Projeto Destino *</label>
+                <input type="text" id="overlapDestino" class="form-control form-control-sm" required placeholder="Ex.: PRJ-2101" />
+                <div class="invalid-feedback">Informe o projeto de destino.</div>
+              </div>
+
+              <div class="col-12 col-sm-4">
+                <label for="overlapSimilaridade" class="form-label small fw-semibold">Similaridade (%) *</label>
+                <input type="number" id="overlapSimilaridade" class="form-control form-control-sm" min="0" max="100" step="1" required />
+                <div class="invalid-feedback">Informe entre 0 e 100.</div>
+              </div>
+
+              <div class="col-12 col-sm-4">
+                <label for="overlapEntregaveis" class="form-label small fw-semibold">Entregáveis Compartilhados *</label>
+                <input type="number" id="overlapEntregaveis" class="form-control form-control-sm" min="0" step="1" required />
+                <div class="invalid-feedback">Informe um valor válido.</div>
+              </div>
+
+              <div class="col-12 col-sm-4">
+                <label for="overlapHoras" class="form-label small fw-semibold">Horas Economizadas (Est.) *</label>
+                <input type="number" id="overlapHoras" class="form-control form-control-sm" min="0" step="5" required />
+                <div class="invalid-feedback">Informe um valor válido.</div>
+              </div>
+
+              <div class="col-12 col-md-6">
+                <label for="overlapStatus" class="form-label small fw-semibold">Status *</label>
+                <select id="overlapStatus" class="form-select form-select-sm">
+                  <option value="DETECTADA">DETECTADA</option>
+                  <option value="EM_ANALISE">EM_ANALISE</option>
+                  <option value="CONSOLIDADA">CONSOLIDADA</option>
+                  <option value="DESCARTADA">DESCARTADA</option>
+                </select>
+              </div>
+
+              <div class="col-12">
+                <label for="overlapAnalise" class="form-label small fw-semibold">Análise *</label>
+                <textarea id="overlapAnalise" rows="2" class="form-control form-control-sm" required placeholder="Resumo da sobreposição identificada..."></textarea>
+                <div class="invalid-feedback">Informe a análise.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary btn-sm" id="overlapCancelBtn">Cancelar</button>
+            <button type="submit" class="btn btn-primary btn-sm" id="overlapSaveBtn">
+              <i class="bi bi-check2 me-1"></i>Guardar
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Confirmação Exclusão -->
+  <div class="modal fade" id="deleteConfirmModal" tabindex="-1" aria-labelledby="deleteConfirmModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title h6 fw-bold mb-0 text-danger" id="deleteConfirmModalLabel">
+            <i class="bi bi-exclamation-octagon me-1"></i>Confirmar exclusão
+          </h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+        </div>
+        <div class="modal-body small">
+          <p class="mb-2" id="deletePromptText">Tens a certeza de que pretendes excluir este registo?</p>
+          <div class="p-2 rounded border" style="border-color: var(--gmud-border) !important;">
+            <div><strong>Identificação:</strong> <span id="deleteRecordTitle">—</span></div>
+            <div><strong>Contexto:</strong> <span id="deleteRecordMeta">—</span></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+          <button type="button" class="btn btn-danger btn-sm" id="confirmDeleteBtn">
+            <i class="bi bi-trash3 me-1"></i>Confirmar exclusão
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast de Feedback -->
+  <div class="toast-container position-fixed bottom-0 end-0 p-3">
+    <div id="feedbackToast" class="toast align-items-center border-0" role="alert" aria-live="assertive" aria-atomic="true">
+      <div class="d-flex">
+        <div id="feedbackToastBody" class="toast-body small">Operação concluída.</div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Fechar"></button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
+  <script>
+    const MENU_ITEMS = [
+      { label: "Dashboard", icon: "bi-speedometer2", active: false, permissions: ["DASHBOARD_LER"] },
+      { label: "Grid de Projetos", icon: "bi-kanban", active: false, permissions: ["PROJETO_LER"] },
+      { label: "Grid de Timesheet", icon: "bi-clock-history", active: false, permissions: ["TIMESHEET_LANCAR"] },
+      { label: "Grid de Riscos & Escopo", icon: "bi-exclamation-triangle", active: true, permissions: ["GOVERNANCA_EXECUTIVA"] },
+      { label: "Grid de Unidades", icon: "bi-building", active: false, permissions: ["ADMIN_GERIR"] },
+      { label: "Grid de Usuários", icon: "bi-people", active: false, permissions: ["ADMIN_GERIR"] }
+    ];
+
+    const PROFILES = {
+      admin: {
+        name: "Administrator",
+        role: "ROLE_ADMIN",
+        avatar: "AD",
+        isAdmin: true,
+        allowedUnits: ["ALL", "1", "2"],
+        defaultUnit: "ALL",
+        permissions: ["DASHBOARD_LER", "PROJETO_LER", "TIMESHEET_LANCAR", "GOVERNANCA_EXECUTIVA", "ADMIN_GERIR"]
+      },
+      gestor_blu: {
+        name: "Rafael Almeida",
+        role: "ROLE_GESTOR",
+        avatar: "RA",
+        isAdmin: false,
+        allowedUnits: ["1"],
+        defaultUnit: "1",
+        permissions: ["DASHBOARD_LER", "PROJETO_LER", "TIMESHEET_LANCAR", "GOVERNANCA_EXECUTIVA"]
+      },
+      gestor_sp: {
+        name: "Marcelo Vieira",
+        role: "ROLE_GESTOR",
+        avatar: "MV",
+        isAdmin: false,
+        allowedUnits: ["2"],
+        defaultUnit: "2",
+        permissions: ["DASHBOARD_LER", "PROJETO_LER", "TIMESHEET_LANCAR", "GOVERNANCA_EXECUTIVA"]
+      }
+    };
+
+    const UNITS = {
+      "1": "Blumenau (UG 1)",
+      "2": "São Paulo (UG 2)"
+    };
+
+    let risksData = [
+      {
+        id: 1,
+        unidadeId: "1",
+        projeto: "PRJ-1302 — ERP Logístico WMS",
+        titulo: "Atraso na homologação e fila de expedição WMS",
+        causa_raiz: "DEPENDENCIA_EXTERNA",
+        impacto: "Pode adiar a entrega da sprint e impactar operação logística do cliente.",
+        acao_sugerida: "Priorizar desbloqueio da homologação e realocar apoio de QA/testes.",
+        severidade: "ALTA",
+        dias_parado: 12,
+        status: "ABERTO"
+      },
+      {
+        id: 2,
+        unidadeId: "1",
+        projeto: "PRJ-1201 — E-commerce Omnichannel",
+        titulo: "Falhas recorrentes de timeout e duplicidade no checkout",
+        causa_raiz: "QUALIDADE_TECNICA",
+        impacto: "Risco de perda de conversão e aumento de chamados críticos no suporte.",
+        acao_sugerida: "Atuar imediatamente nos bugs críticos do checkout antes do fechamento da sprint.",
+        severidade: "CRITICA",
+        dias_parado: 5,
+        status: "ABERTO"
+      },
+      {
+        id: 3,
+        unidadeId: "1",
+        projeto: "PRJ-1102 — API Pagamentos Pix",
+        titulo: "Dependência de janela de integração Pix com parceiro",
+        causa_raiz: "DEPENDENCIA_EXTERNA",
+        impacto: "Risco de postergar testes integrados de ponta a ponta.",
+        acao_sugerida: "Acompanhar retorno com o responsável da conta e manter mocks ativos.",
+        severidade: "MEDIA",
+        dias_parado: 4,
+        status: "ABERTO"
+      }
+    ];
+
+    let overlapsData = [
+      {
+        id: 1,
+        unidadeId: "1",
+        projeto_origem: "PRJ-1101",
+        projeto_destino: "PRJ-2101",
+        similaridade_pct: 87,
+        entregaveis_compartilhados: 3,
+        horas_economizadas_estimadas: 160,
+        analise_ia: "Alta similaridade entre fluxos de cobrança recorrente, faturamento e notificações.",
+        status: "DETECTADA"
+      },
+      {
+        id: 2,
+        unidadeId: "1",
+        projeto_origem: "PRJ-1201",
+        projeto_destino: "PRJ-NEXO-02",
+        similaridade_pct: 74,
+        entregaveis_compartilhados: 2,
+        horas_economizadas_estimadas: 95,
+        analise_ia: "Sobreposição parcial em componentes de checkout e autenticação de sessão.",
+        status: "EM_ANALISE"
+      }
+    ];
+
+    const state = {
+      activeTab: "RISKS", // "RISKS" | "OVERLAPS"
+      search: "",
+      unitId: "ALL",
+      status: "",
+      extra: "",
+      page: 1,
+      size: 20,
+      sortField: "dias_parado",
+      sortDir: "desc",
+      pendingDeleteId: null,
+      formDirty: false
+    };
+
+    let debounceTimer = null;
+    const riskModal = new bootstrap.Modal(document.getElementById("riskModal"));
+    const overlapModal = new bootstrap.Modal(document.getElementById("overlapModal"));
+    const deleteModal = new bootstrap.Modal(document.getElementById("deleteConfirmModal"));
+    const feedbackToast = new bootstrap.Toast(document.getElementById("feedbackToast"), { delay: 2800 });
+
+    function showFeedback(message, variant = "success") {
+      const el = document.getElementById("feedbackToast");
+      el.className = `toast align-items-center border-0 text-bg-${variant}`;
+      document.getElementById("feedbackToastBody").textContent = message;
+      feedbackToast.show();
+    }
+
+    function renderMenu(profile) {
+      const html = MENU_ITEMS.filter((item) => item.permissions.some((p) => profile.permissions.includes(p)))
+        .map(
+          (item) => `
+          <a href="#" class="gmud-nav-link ${item.active ? "active" : ""}" onclick="event.preventDefault()">
+            <i class="bi ${item.icon}"></i>
+            <span>${item.label}</span>
+          </a>`
+        )
+        .join("");
+      document.getElementById("sidebarMenuDesktop").innerHTML = html;
+      document.getElementById("sidebarMenuMobile").innerHTML = html;
+    }
+
+    function configureUnitSelect(profile) {
+      const select = document.getElementById("unitFilter");
+      select.innerHTML = "";
+
+      if (profile.isAdmin) {
+        const optAll = document.createElement("option");
+        optAll.value = "ALL";
+        optAll.textContent = "Todas as Unidades";
+        select.appendChild(optAll);
+      }
+
+      profile.allowedUnits
+        .filter((id) => id !== "ALL")
+        .forEach((id) => {
+          const opt = document.createElement("option");
+          opt.value = id;
+          opt.textContent = UNITS[id];
+          select.appendChild(opt);
+        });
+
+      state.unitId = profile.defaultUnit;
+      select.value = state.unitId;
+      select.disabled = !profile.isAdmin && profile.allowedUnits.length === 1;
+    }
+
+    function configureTabControls() {
+      const isRisks = state.activeTab === "RISKS";
+      document.getElementById("tabRisks").classList.toggle("active", isRisks);
+      document.getElementById("tabOverlaps").classList.toggle("active", !isRisks);
+
+      document.getElementById("pageTitle").textContent = isRisks
+        ? "Grid de Riscos"
+        : "Grid de Sobreposição de Escopo";
+
+      document.getElementById("pageSubtitle").textContent = isRisks
+        ? "Gestão de riscos de projetos, severidade, causa raiz, dias parado e ações mitigadoras."
+        : "Identificação de sobreposição entre projetos, similaridade, entregáveis e horas economizadas.";
+
+      const statusSel = document.getElementById("statusFilter");
+      const extraSel = document.getElementById("extraFilter");
+      const extraLabel = document.getElementById("extraFilterLabel");
+
+      state.status = "";
+      state.extra = "";
+      statusSel.value = "";
+      extraSel.value = "";
+
+      if (isRisks) {
+        statusSel.innerHTML = `
+          <option value="">Todos</option>
+          <option value="ABERTO">ABERTO</option>
+          <option value="MITIGANDO">MITIGANDO</option>
+          <option value="RESOLVIDO">RESOLVIDO</option>
+          <option value="ACEITO">ACEITO</option>
+        `;
+        extraLabel.textContent = "Severidade";
+        extraSel.innerHTML = `
+          <option value="">Todas</option>
+          <option value="CRITICA">CRITICA</option>
+          <option value="ALTA">ALTA</option>
+          <option value="MEDIA">MEDIA</option>
+          <option value="BAIXA">BAIXA</option>
+        `;
+        state.sortField = "dias_parado";
+        state.sortDir = "desc";
+      } else {
+        statusSel.innerHTML = `
+          <option value="">Todos</option>
+          <option value="DETECTADA">DETECTADA</option>
+          <option value="EM_ANALISE">EM_ANALISE</option>
+          <option value="CONSOLIDADA">CONSOLIDADA</option>
+          <option value="DESCARTADA">DESCARTADA</option>
+        `;
+        extraLabel.textContent = "Similaridade mínima";
+        extraSel.innerHTML = `
+          <option value="">Qualquer %</option>
+          <option value="85">85% ou mais</option>
+          <option value="70">70% ou mais</option>
+        `;
+        state.sortField = "similaridade_pct";
+        state.sortDir = "desc";
+      }
+    }
+
+    function getFilteredSortedItems() {
+      const q = state.search.trim().toLowerCase();
+
+      if (state.activeTab === "RISKS") {
+        const filtered = risksData.filter((r) => {
+          if (state.unitId !== "ALL" && r.unidadeId !== state.unitId) return false;
+          if (state.status && r.status !== state.status) return false;
+          if (state.extra && r.severidade !== state.extra) return false;
+          if (q) {
+            const hay = `${r.projeto} ${r.titulo} ${r.causa_raiz} ${r.impacto} ${r.acao_sugerida} ${UNITS[r.unidadeId]}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        filtered.sort((a, b) => {
+          const valA = a[state.sortField];
+          const valB = b[state.sortField];
+          const cmp =
+            typeof valA === "number" && typeof valB === "number"
+              ? valA - valB
+              : String(valA).localeCompare(String(valB), "pt");
+          return state.sortDir === "asc" ? cmp : -cmp;
+        });
+
+        return filtered;
+      } else {
+        const filtered = overlapsData.filter((o) => {
+          if (state.unitId !== "ALL" && o.unidadeId !== state.unitId) return false;
+          if (state.status && o.status !== state.status) return false;
+          if (state.extra && o.similaridade_pct < Number(state.extra)) return false;
+          if (q) {
+            const hay = `${o.projeto_origem} ${o.projeto_destino} ${o.analise_ia} ${UNITS[o.unidadeId]}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        filtered.sort((a, b) => {
+          const valA = a[state.sortField];
+          const valB = b[state.sortField];
+          const cmp =
+            typeof valA === "number" && typeof valB === "number"
+              ? valA - valB
+              : String(valA).localeCompare(String(valB), "pt");
+          return state.sortDir === "asc" ? cmp : -cmp;
+        });
+
+        return filtered;
+      }
+    }
+
+    function renderActiveFiltersSummary() {
+      const chips = [];
+      if (state.unitId !== "ALL") chips.push(`Unidade: ${UNITS[state.unitId]}`);
+      if (state.status) chips.push(`Status: ${state.status}`);
+      if (state.extra) {
+        chips.push(
+          state.activeTab === "RISKS" ? `Severidade: ${state.extra}` : `Similaridade >= ${state.extra}%`
+        );
+      }
+      if (state.search.trim()) chips.push(`Pesquisa: "${state.search.trim()}"`);
+
+      const summaryEl = document.getElementById("activeFiltersSummary");
+      summaryEl.innerHTML =
+        chips.length === 0
+          ? `<span>Nenhum filtro ativo.</span>`
+          : chips.map((c) => `<span class="badge text-bg-secondary-subtle text-body border">${c}</span>`).join("");
+    }
+
+    function severityBadge(sev) {
+      const map = {
+        CRITICA: "text-bg-danger",
+        ALTA: "text-bg-warning",
+        MEDIA: "text-bg-info",
+        BAIXA: "text-bg-secondary"
+      };
+      return `<span class="badge ${map[sev] || "text-bg-secondary"}">${sev}</span>`;
+    }
+
+    function statusBadge(st) {
+      const map = {
+        ABERTO: "text-bg-danger-subtle text-danger border border-danger-subtle",
+        MITIGANDO: "text-bg-warning-subtle text-warning-emphasis border border-warning-subtle",
+        RESOLVIDO: "text-bg-success-subtle text-success border border-success-subtle",
+        ACEITO: "text-bg-secondary-subtle text-body border",
+        DETECTADA: "text-bg-warning-subtle text-warning-emphasis border border-warning-subtle",
+        EM_ANALISE: "text-bg-primary-subtle text-primary border border-primary-subtle",
+        CONSOLIDADA: "text-bg-success-subtle text-success border border-success-subtle",
+        DESCARTADA: "text-bg-secondary-subtle text-body border"
+      };
+      return `<span class="badge ${map[st] || "text-bg-secondary"}">${st}</span>`;
+    }
+
+    function renderTableHeader() {
+      const thead = document.getElementById("gridTableHead");
+      if (state.activeTab === "RISKS") {
+        thead.innerHTML = `
+          <tr>
+            <th>Unidade</th>
+            <th>
+              <button type="button" class="gmud-sort-btn" data-sort="projeto">
+                Projeto <i class="bi bi-arrow-down-up"></i>
+              </button>
+            </th>
+            <th>
+              <button type="button" class="gmud-sort-btn" data-sort="titulo">
+                Risco &amp; Ação Sugerida <i class="bi bi-arrow-down-up"></i>
+              </button>
+            </th>
+            <th>Causa Raiz</th>
+            <th>
+              <button type="button" class="gmud-sort-btn" data-sort="severidade">
+                Severidade <i class="bi bi-arrow-down-up"></i>
+              </button>
+            </th>
+            <th class="text-end">
+              <button type="button" class="gmud-sort-btn" data-sort="dias_parado">
+                Dias Parado <i class="bi bi-arrow-down-up"></i>
+              </button>
+            </th>
+            <th>Status</th>
+            <th class="text-center" style="width: 110px;">Ações</th>
+          </tr>
+        `;
+      } else {
+        thead.innerHTML = `
+          <tr>
+            <th>Unidade</th>
+            <th>
+              <button type="button" class="gmud-sort-btn" data-sort="projeto_origem">
+                Origem → Destino <i class="bi bi-arrow-down-up"></i>
+              </button>
+            </th>
+            <th>Análise</th>
+            <th class="text-end">
+              <button type="button" class="gmud-sort-btn" data-sort="similaridade_pct">
+                Similaridade <i class="bi bi-arrow-down-up"></i>
+              </button>
+            </th>
+            <th class="text-end">Entregáveis</th>
+            <th class="text-end">
+              <button type="button" class="gmud-sort-btn" data-sort="horas_economizadas_estimadas">
+                Horas Est. <i class="bi bi-arrow-down-up"></i>
+              </button>
+            </th>
+            <th>Status</th>
+            <th class="text-center" style="width: 110px;">Ações</th>
+          </tr>
+        `;
+      }
+
+      thead.querySelectorAll(".gmud-sort-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const field = btn.getAttribute("data-sort");
+          if (state.sortField === field) {
+            state.sortDir = state.sortDir === "asc" ? "desc" : "asc";
+          } else {
+            state.sortField = field;
+            state.sortDir = "asc";
+          }
+          renderGrid();
+        });
+      });
+    }
+
+    function renderGrid() {
+      const profile = PROFILES[document.getElementById("profileSelect").value];
+      document.getElementById("userNameLabel").textContent = profile.name;
+      document.getElementById("userRoleLabel").textContent = profile.role;
+      document.getElementById("userAvatarBadge").textContent = profile.avatar;
+
+      const scopeText = state.unitId === "ALL" ? "Escopo: Todas as Unidades" : `Escopo: ${UNITS[state.unitId]}`;
+      document.getElementById("activeScopeBadge").textContent = scopeText;
+      document.getElementById("sidebarScopeLabel").textContent = state.unitId === "ALL" ? "Consolidado" : UNITS[state.unitId];
+
+      renderTableHeader();
+      renderActiveFiltersSummary();
+
+      const allFiltered = getFilteredSortedItems();
+      const totalElements = allFiltered.length;
+      const totalPages = Math.max(1, Math.ceil(totalElements / state.size));
+      if (state.page > totalPages) state.page = totalPages;
+
+      const startIdx = (state.page - 1) * state.size;
+      const pageItems = allFiltered.slice(startIdx, startIdx + state.size);
+
+      const tbody = document.getElementById("gridTableBody");
+      if (pageItems.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" class="text-center py-5 text-body-secondary">
+              <i class="bi bi-shield-slash fs-4 d-block mb-1"></i>
+              Nenhum registo encontrado para os critérios selecionados.
+            </td>
+          </tr>`;
+      } else if (state.activeTab === "RISKS") {
+        tbody.innerHTML = pageItems
+          .map(
+            (r) => `
+            <tr>
+              <td class="text-nowrap">${UNITS[r.unidadeId]}</td>
+              <td class="fw-semibold">${r.projeto}</td>
+              <td>
+                <div class="fw-semibold">${r.titulo}</div>
+                <div class="text-body-secondary">${r.acao_sugerida}</div>
+              </td>
+              <td class="text-nowrap"><span class="badge text-bg-secondary-subtle text-body">${r.causa_raiz}</span></td>
+              <td class="text-nowrap">${severityBadge(r.severidade)}</td>
+              <td class="text-end text-nowrap fw-semibold">${r.dias_parado}d</td>
+              <td class="text-nowrap">${statusBadge(r.status)}</td>
+              <td class="text-center text-nowrap">
+                <button type="button" class="btn btn-outline-primary btn-sm me-1" title="Editar" onclick="openEditRisk(${r.id})">
+                  <i class="bi bi-pencil"></i>
+                </button>
+                <button type="button" class="btn btn-outline-danger btn-sm" title="Excluir" onclick="openDeleteModal(${r.id})">
+                  <i class="bi bi-trash3"></i>
+                </button>
+              </td>
+            </tr>`
+          )
+          .join("");
+      } else {
+        tbody.innerHTML = pageItems
+          .map(
+            (o) => `
+            <tr>
+              <td class="text-nowrap">${UNITS[o.unidadeId]}</td>
+              <td class="fw-semibold text-nowrap">${o.projeto_origem} → ${o.projeto_destino}</td>
+              <td>${o.analise_ia}</td>
+              <td class="text-end text-nowrap fw-semibold">${o.similaridade_pct}%</td>
+              <td class="text-end text-nowrap">${o.entregaveis_compartilhados}</td>
+              <td class="text-end text-nowrap fw-semibold">${o.horas_economizadas_estimadas}h</td>
+              <td class="text-nowrap">${statusBadge(o.status)}</td>
+              <td class="text-center text-nowrap">
+                <button type="button" class="btn btn-outline-primary btn-sm me-1" title="Editar" onclick="openEditOverlap(${o.id})">
+                  <i class="bi bi-pencil"></i>
+                </button>
+                <button type="button" class="btn btn-outline-danger btn-sm" title="Excluir" onclick="openDeleteModal(${o.id})">
+                  <i class="bi bi-trash3"></i>
+                </button>
+              </td>
+            </tr>`
+          )
+          .join("");
+      }
+
+      const fromItem = totalElements === 0 ? 0 : startIdx + 1;
+      const toItem = startIdx + pageItems.length;
+      document.getElementById("paginationSummary").textContent = `Exibindo ${fromItem}–${toItem} de ${totalElements} registros`;
+
+      renderPaginationControls(totalPages);
+    }
+
+    function renderPaginationControls(totalPages) {
+      const ul = document.getElementById("paginationControls");
+      const current = state.page;
+      const pages = [];
+
+      const addPageBtn = (label, pageNum, disabled = false, active = false, ariaLabel = "") => {
+        pages.push(`
+          <li class="page-item ${disabled ? "disabled" : ""} ${active ? "active" : ""}">
+            <button type="button" class="page-link" ${disabled ? "disabled" : ""} aria-label="${ariaLabel || label}" onclick="goToPage(${pageNum})">${label}</button>
+          </li>
+        `);
+      };
+
+      addPageBtn("&laquo;", 1, current === 1, false, "Primeira página");
+      addPageBtn("&lsaquo;", Math.max(1, current - 1), current === 1, false, "Página anterior");
+
+      for (let i = 1; i <= totalPages; i++) {
+        addPageBtn(String(i), i, false, i === current);
+      }
+
+      addPageBtn("&rsaquo;", Math.min(totalPages, current + 1), current === totalPages, false, "Próxima página");
+      addPageBtn("&raquo;", totalPages, current === totalPages, false, "Última página");
+
+      ul.innerHTML = pages.join("");
+    }
+
+    function goToPage(pageNum) {
+      state.page = pageNum;
+      renderGrid();
+    }
+
+    // Novo / Editar Risco
+    function openNewRisk() {
+      document.getElementById("riskModalLabel").textContent = "Novo Risco";
+      document.getElementById("riskForm").reset();
+      document.getElementById("riskForm").classList.remove("was-validated");
+      document.getElementById("riskId").value = "";
+      if (state.unitId !== "ALL") document.getElementById("riskUnidade").value = state.unitId;
+      document.getElementById("riskSeveridade").value = "MEDIA";
+      document.getElementById("riskStatus").value = "ABERTO";
+      document.getElementById("riskDiasParado").value = "0";
+      state.formDirty = false;
+      riskModal.show();
+    }
+
+    function openEditRisk(id) {
+      const r = risksData.find((item) => item.id === id);
+      if (!r) return;
+      document.getElementById("riskModalLabel").textContent = `Editar Risco #${r.id}`;
+      document.getElementById("riskForm").classList.remove("was-validated");
+      document.getElementById("riskId").value = String(r.id);
+      document.getElementById("riskUnidade").value = r.unidadeId;
+      document.getElementById("riskProjeto").value = r.projeto;
+      document.getElementById("riskTitulo").value = r.titulo;
+      document.getElementById("riskSeveridade").value = r.severidade;
+      document.getElementById("riskStatus").value = r.status;
+      document.getElementById("riskDiasParado").value = String(r.dias_parado);
+      document.getElementById("riskCausaRaiz").value = r.causa_raiz;
+      document.getElementById("riskImpacto").value = r.impacto;
+      document.getElementById("riskAcao").value = r.acao_sugerida;
+      state.formDirty = false;
+      riskModal.show();
+    }
+
+    function tryCloseRiskModal() {
+      if (state.formDirty && !confirm("Existem alterações não guardadas. Desejas fechar mesmo assim?")) return;
+      state.formDirty = false;
+      riskModal.hide();
+    }
+
+    document.getElementById("riskForm").addEventListener("input", () => (state.formDirty = true));
+    document.getElementById("riskModalCloseBtn").addEventListener("click", tryCloseRiskModal);
+    document.getElementById("riskCancelBtn").addEventListener("click", tryCloseRiskModal);
+
+    document.getElementById("riskForm").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      form.classList.add("was-validated");
+      if (!form.checkValidity()) return;
+
+      const saveBtn = document.getElementById("riskSaveBtn");
+      saveBtn.disabled = true;
+
+      const payload = {
+        unidadeId: document.getElementById("riskUnidade").value,
+        projeto: document.getElementById("riskProjeto").value.trim(),
+        titulo: document.getElementById("riskTitulo").value.trim(),
+        severidade: document.getElementById("riskSeveridade").value,
+        status: document.getElementById("riskStatus").value,
+        dias_parado: Number(document.getElementById("riskDiasParado").value),
+        causa_raiz: document.getElementById("riskCausaRaiz").value,
+        impacto: document.getElementById("riskImpacto").value.trim(),
+        acao_sugerida: document.getElementById("riskAcao").value.trim()
+      };
+
+      const idVal = document.getElementById("riskId").value;
+      if (idVal) {
+        const idx = risksData.findIndex((item) => item.id === Number(idVal));
+        if (idx !== -1) risksData[idx] = { ...risksData[idx], ...payload };
+        showFeedback("Risco atualizado com sucesso.");
+      } else {
+        const nextId = risksData.reduce((max, item) => Math.max(max, item.id), 0) + 1;
+        risksData.unshift({ id: nextId, ...payload });
+        state.page = 1;
+        showFeedback("Risco registado com sucesso.");
+      }
+
+      saveBtn.disabled = false;
+      state.formDirty = false;
+      riskModal.hide();
+      renderGrid();
+    });
+
+    // Novo / Editar Sobreposição
+    function openNewOverlap() {
+      document.getElementById("overlapModalLabel").textContent = "Nova Sobreposição de Escopo";
+      document.getElementById("overlapForm").reset();
+      document.getElementById("overlapForm").classList.remove("was-validated");
+      document.getElementById("overlapId").value = "";
+      if (state.unitId !== "ALL") document.getElementById("overlapUnidade").value = state.unitId;
+      document.getElementById("overlapSimilaridade").value = "75";
+      document.getElementById("overlapEntregaveis").value = "1";
+      document.getElementById("overlapHoras").value = "40";
+      document.getElementById("overlapStatus").value = "DETECTADA";
+      state.formDirty = false;
+      overlapModal.show();
+    }
+
+    function openEditOverlap(id) {
+      const o = overlapsData.find((item) => item.id === id);
+      if (!o) return;
+      document.getElementById("overlapModalLabel").textContent = `Editar Sobreposição #${o.id}`;
+      document.getElementById("overlapForm").classList.remove("was-validated");
+      document.getElementById("overlapId").value = String(o.id);
+      document.getElementById("overlapUnidade").value = o.unidadeId;
+      document.getElementById("overlapOrigem").value = o.projeto_origem;
+      document.getElementById("overlapDestino").value = o.projeto_destino;
+      document.getElementById("overlapSimilaridade").value = String(o.similaridade_pct);
+      document.getElementById("overlapEntregaveis").value = String(o.entregaveis_compartilhados);
+      document.getElementById("overlapHoras").value = String(o.horas_economizadas_estimadas);
+      document.getElementById("overlapStatus").value = o.status;
+      document.getElementById("overlapAnalise").value = o.analise_ia;
+      state.formDirty = false;
+      overlapModal.show();
+    }
+
+    function tryCloseOverlapModal() {
+      if (state.formDirty && !confirm("Existem alterações não guardadas. Desejas fechar mesmo assim?")) return;
+      state.formDirty = false;
+      overlapModal.hide();
+    }
+
+    document.getElementById("overlapForm").addEventListener("input", () => (state.formDirty = true));
+    document.getElementById("overlapModalCloseBtn").addEventListener("click", tryCloseOverlapModal);
+    document.getElementById("overlapCancelBtn").addEventListener("click", tryCloseOverlapModal);
+
+    document.getElementById("overlapForm").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      form.classList.add("was-validated");
+      if (!form.checkValidity()) return;
+
+      const saveBtn = document.getElementById("overlapSaveBtn");
+      saveBtn.disabled = true;
+
+      const payload = {
+        unidadeId: document.getElementById("overlapUnidade").value,
+        projeto_origem: document.getElementById("overlapOrigem").value.trim(),
+        projeto_destino: document.getElementById("overlapDestino").value.trim(),
+        similaridade_pct: Number(document.getElementById("overlapSimilaridade").value),
+        entregaveis_compartilhados: Number(document.getElementById("overlapEntregaveis").value),
+        horas_economizadas_estimadas: Number(document.getElementById("overlapHoras").value),
+        status: document.getElementById("overlapStatus").value,
+        analise_ia: document.getElementById("overlapAnalise").value.trim()
+      };
+
+      const idVal = document.getElementById("overlapId").value;
+      if (idVal) {
+        const idx = overlapsData.findIndex((item) => item.id === Number(idVal));
+        if (idx !== -1) overlapsData[idx] = { ...overlapsData[idx], ...payload };
+        showFeedback("Sobreposição atualizada com sucesso.");
+      } else {
+        const nextId = overlapsData.reduce((max, item) => Math.max(max, item.id), 0) + 1;
+        overlapsData.unshift({ id: nextId, ...payload });
+        state.page = 1;
+        showFeedback("Sobreposição registada com sucesso.");
+      }
+
+      saveBtn.disabled = false;
+      state.formDirty = false;
+      overlapModal.hide();
+      renderGrid();
+    });
+
+    // Exclusão
+    function openDeleteModal(id) {
+      state.pendingDeleteId = id;
+      if (state.activeTab === "RISKS") {
+        const r = risksData.find((item) => item.id === id);
+        if (!r) return;
+        document.getElementById("deleteRecordTitle").textContent = r.titulo;
+        document.getElementById("deleteRecordMeta").textContent = `${UNITS[r.unidadeId]} • ${r.projeto}`;
+      } else {
+        const o = overlapsData.find((item) => item.id === id);
+        if (!o) return;
+        document.getElementById("deleteRecordTitle").textContent = `${o.projeto_origem} → ${o.projeto_destino}`;
+        document.getElementById("deleteRecordMeta").textContent = `${UNITS[o.unidadeId]} • Similaridade ${o.similaridade_pct}%`;
+      }
+      deleteModal.show();
+    }
+
+    document.getElementById("confirmDeleteBtn").addEventListener("click", () => {
+      if (state.pendingDeleteId === null) return;
+      const btn = document.getElementById("confirmDeleteBtn");
+      btn.disabled = true;
+
+      if (state.activeTab === "RISKS") {
+        risksData = risksData.filter((item) => item.id !== state.pendingDeleteId);
+      } else {
+        overlapsData = overlapsData.filter((item) => item.id !== state.pendingDeleteId);
+      }
+
+      state.pendingDeleteId = null;
+      btn.disabled = false;
+      deleteModal.hide();
+      showFeedback("Registo excluído.", "warning");
+      renderGrid();
+    });
+
+    // Abas
+    document.getElementById("tabRisks").addEventListener("click", () => {
+      state.activeTab = "RISKS";
+      state.page = 1;
+      configureTabControls();
+      renderGrid();
+    });
+
+    document.getElementById("tabOverlaps").addEventListener("click", () => {
+      state.activeTab = "OVERLAPS";
+      state.page = 1;
+      configureTabControls();
+      renderGrid();
+    });
+
+    document.getElementById("btnNewItem").addEventListener("click", () => {
+      if (state.activeTab === "RISKS") openNewRisk();
+      else openNewOverlap();
+    });
+
+    // Pesquisa com debounce
+    document.getElementById("searchInput").addEventListener("input", (e) => {
+      clearTimeout(debounceTimer);
+      const val = e.target.value;
+      debounceTimer = setTimeout(() => {
+        state.search = val;
+        state.page = 1;
+        renderGrid();
+      }, 300);
+    });
+
+    document.getElementById("clearSearchBtn").addEventListener("click", () => {
+      document.getElementById("searchInput").value = "";
+      state.search = "";
+      state.page = 1;
+      renderGrid();
+    });
+
+    // Filtros
+    document.getElementById("applyFiltersBtn").addEventListener("click", () => {
+      state.unitId = document.getElementById("unitFilter").value;
+      state.status = document.getElementById("statusFilter").value;
+      state.extra = document.getElementById("extraFilter").value;
+      state.page = 1;
+      renderGrid();
+    });
+
+    document.getElementById("clearFiltersBtn").addEventListener("click", () => {
+      const profile = PROFILES[document.getElementById("profileSelect").value];
+      state.unitId = profile.defaultUnit;
+      state.status = "";
+      state.extra = "";
+      state.search = "";
+      state.page = 1;
+      document.getElementById("unitFilter").value = state.unitId;
+      document.getElementById("statusFilter").value = "";
+      document.getElementById("extraFilter").value = "";
+      document.getElementById("searchInput").value = "";
+      renderGrid();
+    });
+
+    document.getElementById("pageSizeSelect").addEventListener("change", (e) => {
+      state.size = Number(e.target.value);
+      state.page = 1;
+      renderGrid();
+    });
+
+    document.getElementById("profileSelect").addEventListener("change", () => {
+      const profile = PROFILES[document.getElementById("profileSelect").value];
+      renderMenu(profile);
+      configureUnitSelect(profile);
+      state.page = 1;
+      renderGrid();
+    });
+
+    document.getElementById("themeToggleBtn").addEventListener("click", () => {
+      const htmlEl = document.documentElement;
+      const isDark = htmlEl.getAttribute("data-bs-theme") === "dark";
+      const nextTheme = isDark ? "light" : "dark";
+      htmlEl.setAttribute("data-bs-theme", nextTheme);
+      document.getElementById("themeIcon").className = nextTheme === "dark" ? "bi bi-sun" : "bi bi-moon-stars";
+      document.getElementById("themeLabel").textContent = nextTheme === "dark" ? "Light" : "Dark";
+    });
+
+    const initialProfile = PROFILES[document.getElementById("profileSelect").value];
+    renderMenu(initialProfile);
+    configureUnitSelect(initialProfile);
+    configureTabControls();
+    renderGrid();
+  </script>
+</body>
+</html>
