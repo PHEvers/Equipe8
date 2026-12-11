@@ -44,6 +44,7 @@ class AuthRoutes {
         'google': social.isEnabled(SocialProvider.google),
         'apple': social.isEnabled(SocialProvider.apple),
         'microsoft': social.isEnabled(SocialProvider.microsoft),
+        'cognito': social.isEnabled(SocialProvider.cognito),
         'openSignup': config.allowOpenSignup,
         'mock': config.socialMock,
         'ai': config.aiProvider,
@@ -138,8 +139,26 @@ class AuthRoutes {
   }
 
   Response _socialStart(Request request, String provider) {
-    final url = social.authorizeUrl(_provider(provider));
-    return Response.found(url);
+    final p = _provider(provider);
+    final url = social.authorizeUrl(p);
+    if (p != SocialProvider.cognito) return Response.found(url);
+    return Response.found(url, headers: {
+      'cache-control': 'no-store',
+      'set-cookie': _cognitoCookie(url.queryParameters['state']!, 600),
+    });
+  }
+
+  static const _cognitoCookieName = 'radar_cognito_state';
+
+  String _cognitoCookie(String value, int maxAge) {
+    final secure = Uri.parse(config.apiUrl).scheme == 'https' ? '; Secure' : '';
+    return '$_cognitoCookieName=$value; Path=/v1/auth/cognito/callback; Max-Age=$maxAge; HttpOnly; SameSite=Lax$secure';
+  }
+
+  bool _hasCognitoState(Request request, String? state) {
+    if (state == null) return false;
+    final cookies = request.headers['cookie']?.split(';') ?? const <String>[];
+    return cookies.any((cookie) => cookie.trim() == '$_cognitoCookieName=$state');
   }
 
   // ------------------------------------------------- modo de teste
@@ -197,22 +216,27 @@ class AuthRoutes {
       );
 
   Future<Response> _socialCallbackGet(Request request, String provider) async {
+    final p = _provider(provider);
     final q = request.url.queryParameters;
-    final target = await social.complete(
-      _provider(provider),
-      code: q['code'],
-      state: q['state'],
-      error: q['error'],
-    );
-    return Response.found(target);
+    final state = q['state'];
+    final cognito = p == SocialProvider.cognito;
+    final target = cognito && !_hasCognitoState(request, state)
+        ? social.loginErrorUrl('O pedido de login expirou. Tente de novo.')
+        : await social.complete(p, code: q['code'], state: state, error: q['error']);
+    return Response.found(target, headers: cognito ? {
+      'cache-control': 'no-store',
+      'set-cookie': _cognitoCookie('', 0),
+    } : null);
   }
 
   /// A Apple devolve os dados por POST (form_post).
   Future<Response> _socialCallbackPost(Request request, String provider) async {
+    final p = _provider(provider);
+    if (p == SocialProvider.cognito) throw ApiError.notFound();
     final text = await request.readAsString();
     final form = text.isEmpty ? <String, String>{} : Uri.splitQueryString(text);
     final target = await social.complete(
-      _provider(provider),
+      p,
       code: form['code'],
       state: form['state'],
       error: form['error'],

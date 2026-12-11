@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -13,7 +14,8 @@ import '../auth_providers.dart';
 enum SocialProvider {
   google('google', 'Google'),
   apple('apple', 'Apple'),
-  microsoft('microsoft', 'Microsoft');
+  microsoft('microsoft', 'Microsoft'),
+  cognito('cognito', 'AWS Cognito');
 
   const SocialProvider(this.id, this.label);
 
@@ -24,7 +26,7 @@ enum SocialProvider {
 /// Provedores ligados no servidor (segundo /v1/auth/config).
 List<SocialProvider> enabledSocialProviders(Json? config) => [
       for (final p in SocialProvider.values)
-        if (config?[p.id] == true) p,
+        if (config?[p.id] == true && (p != SocialProvider.cognito || kIsWeb)) p,
     ];
 
 /// Abre o login social no servidor (a API cuida do provedor e devolve o
@@ -154,6 +156,8 @@ class SocialGlyph extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     switch (provider) {
+      case SocialProvider.cognito:
+        return Icon(Icons.lock_outline, size: size, color: context.radar.textPrimary);
       case SocialProvider.google:
         return SizedBox.square(dimension: size, child: CustomPaint(painter: _GooglePainter()));
       case SocialProvider.apple:
