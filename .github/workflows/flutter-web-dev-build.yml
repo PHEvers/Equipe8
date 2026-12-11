@@ -1,0 +1,33 @@
+name: Build Flutter Web Dev
+
+on:
+  push:
+    branches: [deploy/flutter-web-dev-build]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: front/flutter/apps/radar_app
+    steps:
+      - uses: actions/checkout@v6
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          channel: stable
+          flutter-version: '3.44.0'
+      - name: Compilar Flutter Web para o prefixo de Dev
+        run: |
+          flutter pub get
+          flutter build web --release --base-href /flutter/ --dart-define=API_URL=https://d33qf9ypp0f32m.cloudfront.net
+          test -s build/web/index.html
+          grep -F '<base href="/flutter/">' build/web/index.html
+      - uses: actions/upload-artifact@v7
+        with:
+          name: radar-flutter-web-dev
+          path: front/flutter/apps/radar_app/build/web/
+          if-no-files-found: error
