@@ -42,6 +42,7 @@ resource "aws_s3_bucket_ownership_controls" "this" {
 
 resource "aws_cloudfront_origin_access_control" "this" {
   name                              = var.oac_name
+  description                       = var.oac_description
   origin_access_control_origin_type = "s3"
   signing_behavior                  = "always"
   signing_protocol                  = "sigv4"

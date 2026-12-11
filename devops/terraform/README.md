@@ -21,6 +21,8 @@ A AWS CLI autenticou via STS no CloudShell da conta SENAC, em `us-east-1`. Foram
 
 A negativa de `wafv2:CreateWebACL` está documentada no [guia anterior](../README.md#reproduzir-a-infraestrutura-de-um-ambiente). O acesso de leitura atual não confirma permissão para criar IAM, buckets, bloqueios de state ou outros recursos. Provedor OIDC da conta, políticas gerenciadas e recursos que atendem outras equipes ficam fora do state. Confirme titularidade de qualquer vínculo adicional antes de declarar um recurso.
 
+As distribuições usam o certificado padrão do CloudFront, sem aliases, WAF, logging padrão, CloudFront Functions ou Lambda@Edge associados. As políticas de cache e de requisição de origem existentes são dependências do próximo lote. Preserve seus IDs, valide propriedade e reutilize políticas gerenciadas por referência.
+
 A cadeia pública é **CloudFront → OAC → S3** para frontend e **CloudFront → EC2** para a API de Dev. Em Produção, a cadeia da API é **CloudFront → VPC Origin → ENI/SG do serviço → SG da EC2 → Dart**. A EC2 depende de subnet, rotas, SG e EBS. Obtenha IDs internos, tags e a configuração detalhada no CloudShell com `get-distribution-config`, `get-vpc-origin`, `describe-instances`, `describe-volumes`, `describe-subnets`, `describe-route-tables` e `describe-security-groups`, limitando as consultas às origens acima. Guarde o resultado bruto em área restrita.
 
 ## 2. Fundação
@@ -32,6 +34,8 @@ A cadeia pública é **CloudFront → OAC → S3** para frontend e **CloudFront 
 O state remoto usará um bucket S3 aprovado e dedicado a state, com bloqueio público, versionamento, criptografia no bucket, TLS, acesso mínimo e `use_lockfile = true`. Os objetos são `equipe8/dev/terraform.tfstate` e `equipe8/prod/terraform.tfstate`. As funções IAM devem ter acesso restrito às respectivas chaves. Uma role de plan precisa de leitura do state e de leitura, criação e exclusão apenas do lockfile `.tflock` daquele ambiente. Uma role separada de operação pode escrever no state, mediante aprovação. O versionamento dá base para recuperar versões do state. O bucket de state é inicializado separadamente após confirmação de titularidade, permissões e custos, usando os exemplos `backend.tf.example` e `backend.hcl.example`. Jamais use os buckets de frontend ligados ao CloudFront para guardar state ou planos.
 
 ## 3. Importar Dev por lotes
+
+O plano do primeiro lote foi testado no CloudShell com AWS CLI autenticada e backend local temporário. A primeira prévia propôs mudar a descrição do OAC e foi rejeitada pelo verificador. Após reproduzir a descrição atual no HCL, a segunda prévia passou com **4 importações, 0 adições, 0 alterações e 0 destruições**. O resultado é anterior à importação. Nenhum state foi gravado e os planos temporários foram removidos.
 
 1. Revise o escopo e use primeiro um clone isolado com backend local descartável, sem state prévio. Confira a conta com `aws sts get-caller-identity` e configure `TF_VAR_aws_account_id` na sessão, sem credenciais no Git.
 2. No primeiro lote o plano deve exibir **4 importações, 0 adições, 0 alterações e 0 destruições**. Tags, descrição de OAC ou qualquer configuração divergente são reconciliadas no HCL com base na leitura real. Qualquer mudança além da importação bloqueia o avanço.

@@ -7,3 +7,8 @@ variable "oac_name" {
   description = "Nome do Origin Access Control existente."
   type        = string
 }
+
+variable "oac_description" {
+  description = "Descrição do OAC existente."
+  type        = string
+}
