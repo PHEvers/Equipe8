@@ -4,18 +4,19 @@ Este guia registra a execução local, a validação dos PRs e o deploy do Angul
 
 ## Ambientes
 
-| Ambiente | Branch | Build Angular | Situação |
+| Ambiente | Branch | Build Angular | URL HTTPS |
 | --- | --- | --- | --- |
-| Dev | `dev` | `development`, sem source maps no deploy | Publicado e validado em HTTPS |
-| Produção | `main` | `production`, com hash nos arquivos | Infraestrutura AWS pendente |
+| Dev | `dev` | `development`, sem source maps no deploy | [Abrir Dev](https://d33qf9ypp0f32m.cloudfront.net/) |
+| Produção | `main` | `production`, com hash nos arquivos | [Abrir Produção](https://d2yrtje8uw8udx.cloudfront.net/) |
 
-- URL de Dev: https://d33qf9ypp0f32m.cloudfront.net/
-- Região do bucket de Dev: `us-east-1`
-- Bucket: `equipe8-radar-dev-phevers-2026`
-- Distribuição: `equipe8-radar-dev`, ID `E2CY6G066HVH33`
-- Documento inicial: `index.html`
+| Ambiente | Bucket S3 (`us-east-1`) | Distribuição CloudFront | ID da distribuição |
+| --- | --- | --- | --- |
+| Dev | `equipe8-radar-dev-phevers-2026` | `equipe8-radar-dev` | `E2CY6G066HVH33` |
+| Produção | `equipe8-radar-prod-phevers-2026` | `equipe8-radar-prod` | `E17J56VABBH8ZE` |
 
-O Angular gera arquivos estáticos em `front/dist/radar/browser/`. O S3 guarda os arquivos. O CloudFront lê os objetos usando OAC (*Origin Access Control*) e entrega a página por HTTPS. O bucket permanece privado, com bloqueio de acesso público.
+O GitHub Actions compila o Angular e disponibiliza o conteúdo de `front/dist/radar/browser/` em um ZIP. Na publicação manual, os arquivos vão para a raiz do bucket correspondente. Cada distribuição CloudFront entrega o frontend por HTTPS e lê o bucket privado via OAC (*Origin Access Control*). O objeto raiz de ambas é `index.html`.
+
+As URLs servem a página inicial de teste do Radar. O ambiente deve aparecer como **Dev** ou **Produção**, conforme a URL.
 
 ## Rodar localmente
 
@@ -35,7 +36,7 @@ Abra http://localhost:4200. O Compose também define o serviço Java/Maven em `b
 3. Em **General → Edit**, defina **Default root object** como `index.html`, sem `/` inicial. Confirme os nomes do bucket e da distribuição antes de enviar o build.
 4. Para Produção, repita com bucket, OAC e distribuição próprios. Use os valores desses recursos ao publicar a branch `main`.
 
-O Dev publicado ficou em **Pay-as-you-go**, com cobrança conforme uso. O assistente de criação do plano Free tentou provisionar WAF e a conta do SENAC recusou `wafv2:CreateWebACL`. O Dev foi criado sem AWS WAF. Se o WAF for exigido para outro ambiente, solicite ao administrador uma Web ACL autorizada para associar à distribuição.
+As duas distribuições usam **Pay-as-you-go**, com cobrança conforme uso, e foram criadas sem AWS WAF. Na tentativa de criar Dev com o plano Free, a conta do SENAC recusou `wafv2:CreateWebACL`. Se o WAF for exigido para outro ambiente, solicite ao administrador uma Web ACL autorizada para associar à distribuição.
 
 ## Publicar uma versão
 
@@ -55,9 +56,20 @@ bash devops/scripts/deploy-frontend.sh dev equipe8-radar-dev-phevers-2026 E2CY6G
 
 O script confere se a primeira origem da distribuição corresponde ao bucket, instala as dependências com `npm ci` e compila o ambiente selecionado. Depois envia os assets, envia `index.html` com `Cache-Control: no-cache` e solicita uma invalidação. Os objetos que ficaram de builds anteriores são preservados.
 
-Para Produção, quando a infraestrutura estiver pronta, faça o checkout da `main` e rode `bash devops/scripts/deploy-frontend.sh prod BUCKET_PROD ID_DISTRIBUICAO_PROD REGIAO_S3` com os dados do ambiente.
+Para publicar em Produção, use a branch `main` e os recursos desse ambiente.
 
-Se fizer o upload pelo console, envie **o conteúdo** de `front/dist/radar/browser/` diretamente para a raiz do bucket. Depois confirme que a distribuição terminou de propagar e que a URL raiz exibe o nome do ambiente esperado.
+```bash
+git switch main
+git pull --ff-only
+bash devops/scripts/deploy-frontend.sh prod equipe8-radar-prod-phevers-2026 E17J56VABBH8ZE us-east-1
+```
+
+### Publicar pelo console da AWS usando o artefato do CI
+
+1. Em **Actions → CI**, abra uma execução bem-sucedida do evento `push` na branch do ambiente e confira o SHA do commit. Baixe o ZIP na seção **Artifacts**.
+2. Extraia o ZIP. Na raiz do bucket S3 correspondente, envie o JavaScript, o CSS e os demais assets primeiro. Depois envie `index.html` na mesma raiz e configure o metadado `Cache-Control` como `no-cache` para esse arquivo.
+3. No CloudFront, selecione a distribuição do mesmo ambiente, crie uma invalidação para `/*` e aguarde a conclusão.
+4. Abra a URL HTTPS em uma janela anônima e confira o nome do ambiente. Registre o SHA publicado e a execução do GitHub Actions usada para gerar o ZIP.
 
 ## CI e diagnóstico
 
@@ -65,9 +77,7 @@ O GitHub Actions roda nos PRs para `dev` e `main`. Ele executa o smoke test, val
 
 Após um push para `dev` ou `main`, o CI compila o ambiente correspondente e disponibiliza um ZIP com os arquivos de `front/dist/radar/browser/`. O build de Dev é gerado sem source maps.
 
-Para baixar o ZIP, abra **Actions → CI**, selecione a execução da branch e do commit desejados e procure **Artifacts** no resumo. O nome segue o formato `radar-angular-<branch>-<sha>`. Para enviar pelo console do S3, extraia o ZIP e envie os arquivos diretamente à raiz do bucket do ambiente correspondente.
-
-A publicação na AWS continua manual, pelo script ou pelo console.
+O ZIP segue o formato `radar-angular-<branch>-<sha>`. Há execuções bem-sucedidas com artefatos para [Dev](https://github.com/PHEvers/Equipe8/actions/runs/48682949963) e [Produção](https://github.com/PHEvers/Equipe8/actions/runs/48683067267).
 
 | Sintoma | O que conferir |
 | --- | --- |

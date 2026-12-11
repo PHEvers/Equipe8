@@ -24,7 +24,7 @@ O **Radar de Iniciativas** reúne dados fictícios de diferentes unidades de neg
 | Backend | Java 25 e Spring Boot 4.1.1 | API REST e sincronização das fontes simuladas |
 | Frontend | Angular 22 | Tabela executiva e quadro por unidade |
 | Ambiente de desenvolvimento | Docker Compose, JDK 25 e Node.js 24 LTS | Execução em contêineres e validação na CI |
-| Integração contínua | GitHub Actions | Verificação dos pré-requisitos e da estrutura em PRs para `main` |
+| Integração contínua | GitHub Actions | Validação de PRs para `dev` e `main` e geração do ZIP Angular após push |
 
 ## Estrutura do repositório
 
@@ -71,4 +71,11 @@ Se você estiver usando ferramentas instaladas no WSL ou Linux, selecione o JDK 
 
 ## Deploy na AWS
 
-O frontend de Dev está publicado em [S3 + CloudFront](https://d33qf9ypp0f32m.cloudfront.net/). Consulte o [guia de DevOps](devops/README.md) para executar localmente, reproduzir a infraestrutura e publicar atualizações.
+O frontend do Radar está publicado em dois ambientes. A página inicial de teste exibe o nome do ambiente.
+
+| Ambiente | Branch | URL |
+| --- | --- | --- |
+| Dev | `dev` | [Abrir Dev](https://d33qf9ypp0f32m.cloudfront.net/) |
+| Produção | `main` | [Abrir Produção](https://d2yrtje8uw8udx.cloudfront.net/) |
+
+Cada push em `dev` ou `main` gera um ZIP no GitHub Actions. A publicação do Angular é manual e usa um bucket S3 privado por ambiente, servido por CloudFront com HTTPS e OAC. Consulte o [guia de DevOps](devops/README.md) para ver os recursos da AWS, publicar uma versão e validar o ambiente.
