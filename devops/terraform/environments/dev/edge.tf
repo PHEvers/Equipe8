@@ -1,5 +1,5 @@
 variable "dev_api_origin_domain" {
-  description = "Dom�nio da origem existente da API Dart de Dev."
+  description = "Domínio da origem existente da API Dart de Dev."
   type        = string
 }
 
