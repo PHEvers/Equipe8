@@ -60,9 +60,18 @@ jobs:
 
   angular:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - directory: front
+            output: radar
+            artifact: radar-angular
+          - directory: frontend
+            output: frontend
+            artifact: gmud-angular-preview
     defaults:
       run:
-        working-directory: frontend
+        working-directory: ${{ matrix.directory }}
     steps:
       - name: Baixar o código
         uses: actions/checkout@v6
@@ -70,7 +79,7 @@ jobs:
       - name: Configurar Node.js
         uses: actions/setup-node@v7
         with:
-          node-version-file: frontend/.nvmrc
+          node-version-file: ${{ matrix.directory }}/.nvmrc
 
       - name: Instalar as dependências
         run: npm ci
@@ -84,13 +93,17 @@ jobs:
         run: npm run build -- --configuration production
 
       - name: Conferir o HTML do build
-        run: test -s dist/frontend/browser/index.html
+        run: test -s dist/${{ matrix.output }}/browser/index.html
 
-      # Nos PRs, os builds servem para validação. O ZIP fica vinculado ao push.
+      - name: Testar o Angular GMUD
+        if: ${{ matrix.directory == 'frontend' }}
+        run: npm test -- --watch=false
+
+      # Somente o artefato radar-angular é usado na publicação atual.
       - name: Enviar artefato Angular
         if: ${{ github.event_name == 'push' }}
         uses: actions/upload-artifact@v7
         with:
-          name: frontend-angular-${{ github.ref_name }}-${{ github.sha }}
-          path: frontend/dist/frontend/browser/
+          name: ${{ matrix.artifact }}-${{ github.ref_name }}-${{ github.sha }}
+          path: ${{ matrix.directory }}/dist/${{ matrix.output }}/browser/
           if-no-files-found: error

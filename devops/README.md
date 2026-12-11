@@ -29,7 +29,11 @@ docker compose -f devops/compose.yaml config --quiet
 docker compose -f devops/compose.yaml up --no-deps frontend
 ```
 
-Abra http://localhost:4200. O Compose também define o serviço Java/Maven em `back/` e um proxy Angular para `/api/`. Rode os dois serviços juntos quando houver uma aplicação Spring Boot em `back/`. O ambiente local do Flutter e da API Dart está detalhado no [guia do Flutter](../front/flutter/README.md).
+Abra http://localhost:4200 para ver o Radar. Para rodar o Angular GMUD em `frontend/` junto com o Spring Boot em `backend/` e o PostgreSQL, use o [Compose da raiz do repositório](../README.md#preparar-com-docker-compose). O ambiente local do Flutter e da API Dart está detalhado no [guia do Flutter](../front/flutter/README.md).
+
+## Adoção do Terraform
+
+O [guia Terraform](terraform/README.md) registra o inventário da AWS, a fundação e a ordem de importação. O procedimento histórico abaixo registra como os ambientes foram criados.
 
 ## Reproduzir a infraestrutura de um ambiente
 
@@ -68,7 +72,7 @@ bash devops/scripts/deploy-frontend.sh prod equipe8-radar-prod-phevers-2026 E17J
 
 ### Publicar pelo console da AWS usando o artefato do CI
 
-1. Em **Actions → CI**, abra uma execução bem-sucedida do evento `push` na branch do ambiente e confira o SHA do commit. Baixe o ZIP na seção **Artifacts**.
+1. Em **Actions → CI**, abra uma execução bem-sucedida do evento `push` na branch do ambiente e confira o SHA do commit. Baixe `radar-angular-<branch>-<sha>` na seção **Artifacts**.
 2. Extraia o ZIP. Na raiz do bucket S3 correspondente, envie o JavaScript, o CSS e os demais assets primeiro. Depois envie `index.html` na mesma raiz e configure o metadado `Cache-Control` como `no-cache` para esse arquivo.
 3. No CloudFront, selecione a distribuição do mesmo ambiente, crie uma invalidação para `/*` e aguarde a conclusão.
 4. Abra a URL HTTPS em uma janela anônima e confira o nome do ambiente. Registre o SHA publicado e a execução do GitHub Actions usada para gerar o ZIP.
@@ -77,7 +81,7 @@ bash devops/scripts/deploy-frontend.sh prod equipe8-radar-prod-phevers-2026 E17J
 
 O GitHub Actions roda nos PRs para `dev` e `main`. Ele executa o smoke test, valida Java, Node e Compose e compila o Angular nas duas configurações.
 
-Após um push para `dev` ou `main`, o CI compila o ambiente correspondente e disponibiliza um ZIP com os arquivos de `front/dist/radar/browser/`. O build de Dev é gerado sem source maps.
+Após um push para `dev` ou `main`, o CI disponibiliza um ZIP com os arquivos de `front/dist/radar/browser/` para publicação do Radar e outro ZIP `gmud-angular-preview-<branch>-<sha>` para testes do novo Angular. Os builds de Dev são gerados sem source maps.
 
 O ZIP segue o formato `radar-angular-<branch>-<sha>`. Há execuções bem-sucedidas com artefatos para [Dev](https://github.com/PHEvers/Equipe8/actions/runs/48682949963) e [Produção](https://github.com/PHEvers/Equipe8/actions/runs/48683067267).
 

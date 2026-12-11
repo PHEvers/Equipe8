@@ -1,0 +1,2 @@
+# A configuração de importação do CloudFront e da política do S3 está em edge-imports.tf.
+# O endereço da origem é fornecido por TF_VAR_dev_api_origin_domain durante o plano.

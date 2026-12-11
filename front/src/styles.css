@@ -1,0 +1,5 @@
+:root { font-family: system-ui, sans-serif; background: #f2f7f8; color: #13273c; }
+body { min-height: 100vh; margin: 0; display: grid; place-items: center; padding: 1.5rem; box-sizing: border-box; }
+main { padding: clamp(2rem, 8vw, 4rem); border: 1px solid #dbe6ec; border-radius: 1rem; background: white; }
+.project { color: #00665e; font-weight: 700; }
+h1 { font-size: clamp(2.5rem, 8vw, 4rem); letter-spacing: -.06em; margin: .4em 0; }

@@ -1,0 +1,5 @@
+bucket       = "SUBSTITUIR-POR-BUCKET-DE-STATE-APROVADO"
+key          = "equipe8/prod/terraform.tfstate"
+region       = "us-east-1"
+encrypt      = true
+use_lockfile = true
