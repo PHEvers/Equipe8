@@ -27,6 +27,8 @@ public class AuditLogServiceImpl implements AuditLogService {
     public void record(String actor, String method, String path, int responseStatus) {
         AuditLog log = new AuditLog();
         log.setActorUsername(actor);
+        String action = method + " " + path;
+        log.setAction(action.length() <= 100 ? action : action.substring(0, 100));
         log.setHttpMethod(method);
         log.setRequestPath(path);
         log.setResponseStatus(responseStatus);

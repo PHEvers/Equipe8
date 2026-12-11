@@ -48,6 +48,10 @@ public class AppUserController {
             @RequestParam(required = false) UUID gestorId,
             @RequestParam(required = false) Boolean enabled,
             @RequestParam(required = false) Boolean mfaEnabled) {
+        if (username == null && email == null && fullName == null && cargoFuncao == null
+                && gestorId == null && enabled == null && mfaEnabled == null) {
+            return ResponseEntity.ok(appUserService.findAll(pageable));
+        }
         return ResponseEntity.ok(appUserService.findAll(
                 pageable, username, email, fullName, cargoFuncao, gestorId, enabled, mfaEnabled));
     }
