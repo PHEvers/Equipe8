@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-bs-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GMUD — Dashboard &amp; Menu</title>
+
+  <!-- Bootstrap 5.3.9 via CDN -->
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+    crossorigin="anonymous"
+  />
+  <!-- Bootstrap Icons -->
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+    rel="stylesheet"
+  />
+
+  <style>
+    /* Design System GMUD (Light & Dark via variáveis CSS) */
+    :root,
+    [data-bs-theme="light"] {
+      --gmud-primary: #1d4ed8;
+      --gmud-primary-soft: rgba(29, 78, 216, 0.1);
+      --gmud-bg-app: #f4f6fa;
+      --gmud-bg-surface: #ffffff;
+      --gmud-bg-sidebar: #ffffff;
+      --gmud-border: #e2e8f0;
+      --gmud-text-muted: #64748b;
+      --gmud-sidebar-width: 264px;
+    }
+
+    [data-bs-theme="dark"] {
+      --gmud-primary: #60a5fa;
+      --gmud-primary-soft: rgba(96, 165, 250, 0.14);
+      --gmud-bg-app: #0b1120;
+      --gmud-bg-surface: #111827;
+      --gmud-bg-sidebar: #0f172a;
+      --gmud-border: #1e293b;
+      --gmud-text-muted: #94a3b8;
+      --gmud-sidebar-width: 264px;
+    }
+
+    body {
+      background-color: var(--gmud-bg-app);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Layout Shell */
+    .gmud-shell {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    .gmud-sidebar-desktop {
+      width: var(--gmud-sidebar-width);
+      flex-shrink: 0;
+      background-color: var(--gmud-bg-sidebar);
+      border-right: 1px solid var(--gmud-border);
+      display: none;
+      flex-direction: column;
+    }
+
+    @media (min-width: 992px) {
+      .gmud-sidebar-desktop {
+        display: flex;
+      }
+    }
+
+    .gmud-main-wrapper {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .gmud-topbar {
+      background-color: var(--gmud-bg-surface);
+      border-bottom: 1px solid var(--gmud-border);
+      position: sticky;
+      top: 0;
+      z-index: 1020;
+    }
+
+    .gmud-card {
+      background-color: var(--gmud-bg-surface);
+      border: 1px solid var(--gmud-border);
+      border-radius: 0.75rem;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+
+    .gmud-brand-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 0.5rem;
+      background: var(--gmud-primary);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .gmud-nav-section-title {
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--gmud-text-muted);
+      padding: 0.85rem 0.75rem 0.35rem;
+    }
+
+    .gmud-nav-link {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0.55rem 0.75rem;
+      border-radius: 0.5rem;
+      color: inherit;
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 500;
+      margin-bottom: 0.15rem;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .gmud-nav-link:hover {
+      background-color: var(--gmud-primary-soft);
+      color: var(--gmud-primary);
+    }
+
+    .gmud-nav-link.active {
+      background-color: var(--gmud-primary-soft);
+      color: var(--gmud-primary);
+      font-weight: 600;
+    }
+
+    .gmud-kpi-value {
+      font-size: 1.55rem;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .gmud-chart-bar-track {
+      height: 10px;
+      border-radius: 999px;
+      background-color: rgba(100, 116, 139, 0.16);
+      overflow: hidden;
+    }
+
+    .gmud-chart-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.35s ease;
+    }
+
+    .gmud-footer {
+      border-top: 1px solid var(--gmud-border);
+      background-color: var(--gmud-bg-surface);
+      color: var(--gmud-text-muted);
+      font-size: 0.82rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="gmud-shell">
+    <!-- Sidebar Desktop -->
+    <aside class="gmud-sidebar-desktop">
+      <div class="p-3 border-bottom d-flex align-items-center gap-2" style="border-color: var(--gmud-border) !important;">
+        <span class="gmud-brand-badge">G</span>
+        <div>
+          <div class="fw-bold lh-1">GMUD</div>
+          <small class="text-body-secondary">Gestão &amp; Governança</small>
+        </div>
+      </div>
+      <div id="sidebarMenuDesktop" class="p-2 flex-grow-1 overflow-auto"></div>
+      <div class="p-3 border-top small text-body-secondary" style="border-color: var(--gmud-border) !important;">
+        <div>2FA / MFA: <span class="badge text-bg-success">Ativo</span></div>
+        <div class="mt-1">Escopo: <strong id="sidebarScopeLabel">—</strong></div>
+      </div>
+    </aside>
+
+    <!-- Offcanvas Mobile -->
+    <div class="offcanvas offcanvas-start d-lg-none" tabindex="-1" id="mobileSidebar" aria-labelledby="mobileSidebarLabel">
+      <div class="offcanvas-header border-bottom">
+        <div class="d-flex align-items-center gap-2" id="mobileSidebarLabel">
+          <span class="gmud-brand-badge">G</span>
+          <span class="fw-bold">GMUD</span>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fechar"></button>
+      </div>
+      <div id="sidebarMenuMobile" class="offcanvas-body p-2"></div>
+    </div>
+
+    <!-- Área Principal -->
+    <div class="gmud-main-wrapper">
+      <!-- Navbar Superior -->
+      <header class="gmud-topbar px-3 px-lg-4 py-2 d-flex align-items-center justify-content-between gap-2">
+        <div class="d-flex align-items-center gap-2">
+          <button
+            class="btn btn-outline-secondary btn-sm d-lg-none"
+            type="button"
+            data-bs-toggle="offcanvas"
+            data-bs-target="#mobileSidebar"
+            aria-label="Abrir menu"
+          >
+            <i class="bi bi-list fs-5"></i>
+          </button>
+          <div>
+            <nav aria-label="breadcrumb">
+              <ol class="breadcrumb mb-0 small">
+                <li class="breadcrumb-item"><a href="#" class="text-decoration-none">GMUD</a></li>
+                <li class="breadcrumb-item active" aria-current="page">Dashboard</li>
+              </ol>
+            </nav>
+          </div>
+        </div>
+
+        <div class="d-flex align-items-center flex-wrap gap-2">
+          <!-- Simulador de Perfil para testar visibilidade de menus e filtro por unidade -->
+          <div class="input-group input-group-sm" style="width: auto;">
+            <span class="input-group-text"><i class="bi bi-shield-lock"></i></span>
+            <select id="profileSelect" class="form-select" aria-label="Perfil de demonstração">
+              <option value="admin">Admin (Todas as Unidades)</option>
+              <option value="gestor_blu">Gestor — Blumenau (UG 1)</option>
+              <option value="gestor_sp">Gestor — São Paulo (UG 2)</option>
+            </select>
+          </div>
+
+          <!-- Alternar Light / Dark -->
+          <button id="themeToggleBtn" type="button" class="btn btn-outline-secondary btn-sm" title="Alternar tema">
+            <i id="themeIcon" class="bi bi-moon-stars"></i>
+            <span id="themeLabel" class="d-none d-sm-inline ms-1">Dark</span>
+          </button>
+
+          <!-- Usuário Logado -->
+          <div class="d-flex align-items-center gap-2 ps-2 border-start">
+            <div class="text-end d-none d-md-block lh-1">
+              <div id="userNameLabel" class="fw-semibold small">Administrator</div>
+              <small id="userRoleLabel" class="text-body-secondary">ROLE_ADMIN</small>
+            </div>
+            <span class="badge text-bg-primary rounded-pill" id="userAvatarBadge">AD</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Conteúdo do Dashboard -->
+      <main class="container-fluid p-3 p-lg-4 flex-grow-1">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+          <div>
+            <h1 class="h4 fw-bold mb-1">Dashboard Executivo GMUD</h1>
+            <p class="text-body-secondary small mb-0">
+              Visão consolidada ou por unidade de negócio com controle de acesso por perfil.
+            </p>
+          </div>
+          <span id="activeScopeBadge" class="badge text-bg-primary-subtle text-primary border border-primary-subtle px-3 py-2">
+            Escopo: Todas as Unidades (Visão Geral)
+          </span>
+        </div>
+
+        <!-- Barra de Filtros -->
+        <section class="gmud-card p-3 mb-4">
+          <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-4">
+              <label for="unitFilter" class="form-label small fw-semibold mb-1">Unidade de Negócio</label>
+              <select id="unitFilter" class="form-select form-select-sm"></select>
+              <div id="unitFilterHint" class="form-text small"></div>
+            </div>
+
+            <div class="col-12 col-sm-6 col-md-3">
+              <label for="periodFilter" class="form-label small fw-semibold mb-1">Período</label>
+              <select id="periodFilter" class="form-select form-select-sm">
+                <option value="2026-12" selected>Dezembro / 2026</option>
+                <option value="2026-11">Novembro / 2026</option>
+                <option value="all_2026">Ano / 2026</option>
+              </select>
+            </div>
+
+            <div class="col-12 col-sm-6 col-md-3">
+              <label for="riskFilter" class="form-label small fw-semibold mb-1">Filtro de Risco</label>
+              <select id="riskFilter" class="form-select form-select-sm">
+                <option value="ALL" selected>Todos os projetos</option>
+                <option value="RISK_ONLY">Apenas projetos em risco</option>
+              </select>
+            </div>
+
+            <div class="col-12 col-md-2 d-flex gap-2">
+              <button id="applyFiltersBtn" type="button" class="btn btn-primary btn-sm w-100">
+                <i class="bi bi-funnel me-1"></i>Filtrar
+              </button>
+              <button id="resetFiltersBtn" type="button" class="btn btn-outline-secondary btn-sm" title="Limpar filtros">
+                <i class="bi bi-arrow-counterclockwise"></i>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- KPIs -->
+        <section class="row g-3 mb-4" id="kpiCardsRow"></section>
+
+        <!-- Gráficos -->
+        <section class="row g-3 mb-4">
+          <div class="col-12 col-xl-7">
+            <div class="gmud-card p-3 h-100">
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                  <h2 class="h6 fw-bold mb-0" id="barChartTitle">Orçamento Previsto vs. Billable</h2>
+                  <small class="text-body-secondary">Comparativo por unidade ou projeto (R$)</small>
+                </div>
+                <span class="badge text-bg-secondary-subtle text-body-secondary">BRL</span>
+              </div>
+              <div id="budgetChartContainer" class="d-flex flex-column gap-3"></div>
+            </div>
+          </div>
+
+          <div class="col-12 col-xl-5">
+            <div class="gmud-card p-3 h-100">
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                  <h2 class="h6 fw-bold mb-0">Distribuição de Tarefas</h2>
+                  <small class="text-body-secondary">Status operacional e bloqueios</small>
+                </div>
+                <i class="bi bi-pie-chart text-primary"></i>
+              </div>
+              <div id="taskStatusContainer" class="d-flex flex-column gap-2"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tabela de Riscos / Pendências -->
+        <section class="gmud-card p-3">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+              <h2 class="h6 fw-bold mb-0">Riscos &amp; Pendências Prioritárias</h2>
+              <small class="text-body-secondary">Itens críticos, bloqueios e sobreposições no escopo filtrado</small>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+              <thead>
+                <tr>
+                  <th>Unidade</th>
+                  <th>Projeto</th>
+                  <th>Item / Risco</th>
+                  <th>Severidade</th>
+                  <th class="text-end">Dias Parado</th>
+                </tr>
+              </thead>
+              <tbody id="risksTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+
+      <footer class="gmud-footer px-3 px-lg-4 py-2 d-flex justify-content-between flex-wrap gap-2">
+        <span>GMUD • Angular 22 + Bootstrap 5.3.9</span>
+        <span>Modelo ilustrativo de interface</span>
+      </footer>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
+  <script>
+    // Definição de menus com permissão para exibir / ocultar
+    const MENU_GROUPS = [
+      {
+        section: "Principal",
+        items: [
+          { id: "dashboard", label: "Dashboard", icon: "bi-speedometer2", active: true, permissions: ["DASHBOARD_LER"] },
+          { id: "projetos", label: "Grid de Projetos", icon: "bi-kanban", active: false, permissions: ["PROJETO_LER"] },
+          { id: "timesheet", label: "Grid de Timesheet", icon: "bi-clock-history", active: false, permissions: ["TIMESHEET_LANCAR"] }
+        ]
+      },
+      {
+        section: "Governança",
+        items: [
+          { id: "riscos", label: "Grid de Riscos & Escopo", icon: "bi-exclamation-triangle", active: false, permissions: ["GOVERNANCA_EXECUTIVA"] }
+        ]
+      },
+      {
+        section: "Administração",
+        items: [
+          { id: "unidades", label: "Grid de Unidades", icon: "bi-building", active: false, permissions: ["ADMIN_GERIR"] },
+          { id: "usuarios", label: "Grid de Usuários", icon: "bi-people", active: false, permissions: ["ADMIN_GERIR"] },
+          { id: "auditoria", label: "Grid de Auditoria", icon: "bi-shield-check", active: false, permissions: ["ADMIN_GERIR"] }
+        ]
+      }
+    ];
+
+    const PROFILES = {
+      admin: {
+        name: "Administrator",
+        role: "ROLE_ADMIN",
+        avatar: "AD",
+        isAdmin: true,
+        allowedUnits: ["ALL", "1", "2"],
+        defaultUnit: "ALL",
+        permissions: ["DASHBOARD_LER", "PROJETO_LER", "TIMESHEET_LANCAR", "GOVERNANCA_EXECUTIVA", "ADMIN_GERIR"]
+      },
+      gestor_blu: {
+        name: "Rafael Almeida",
+        role: "ROLE_GESTOR",
+        avatar: "RA",
+        isAdmin: false,
+        allowedUnits: ["1"],
+        defaultUnit: "1",
+        permissions: ["DASHBOARD_LER", "PROJETO_LER", "TIMESHEET_LANCAR", "GOVERNANCA_EXECUTIVA"]
+      },
+      gestor_sp: {
+        name: "Marcelo Vieira",
+        role: "ROLE_GESTOR",
+        avatar: "MV",
+        isAdmin: false,
+        allowedUnits: ["2"],
+        defaultUnit: "2",
+        permissions: ["DASHBOARD_LER", "PROJETO_LER", "TIMESHEET_LANCAR", "GOVERNANCA_EXECUTIVA"]
+      }
+    };
+
+    const UNITS = {
+      "1": { id: "1", name: "Blumenau (UG 1)" },
+      "2": { id: "2", name: "São Paulo (UG 2)" }
+    };
+
+    // Dados ilustrativos espelhando os cenários da base
+    const DATASET = {
+      "1": {
+        unitName: "Blumenau (UG 1)",
+        activeProjects: 14,
+        atRiskProjects: 3,
+        avgCompletion: 61,
+        totalTasks: 41,
+        blockedTasks: 1,
+        completedTasks: 7,
+        hoursWorked: 164,
+        pendingApprovalHours: 48,
+        billableValue: 23480,
+        openRisks: 3,
+        sharedOverlapHours: 255,
+        budgetPrevisto: 1517500,
+        statusBreakdown: [
+          { label: "Em andamento", count: 19, color: "#1d4ed8" },
+          { label: "A fazer", count: 11, color: "#0ea5e9" },
+          { label: "Concluída", count: 7, color: "#16a34a" },
+          { label: "Backlog", count: 3, color: "#64748b" },
+          { label: "Bloqueada", count: 1, color: "#dc2626" }
+        ],
+        risks: [
+          { unit: "Blumenau", project: "PRJ-1302 • ERP WMS", title: "Atraso na homologação e fila de expedição", severity: "ALTA", days: 12 },
+          { unit: "Blumenau", project: "PRJ-1201 • E-commerce", title: "Falhas de timeout e duplicidade no checkout", severity: "CRITICA", days: 5 },
+          { unit: "Blumenau", project: "PRJ-1102 • API Pix", title: "Dependência de janela de integração Pix", severity: "MEDIA", days: 4 }
+        ]
+      },
+      "2": {
+        unitName: "São Paulo (UG 2)",
+        activeProjects: 3,
+        atRiskProjects: 0,
+        avgCompletion: 60,
+        totalTasks: 6,
+        blockedTasks: 0,
+        completedTasks: 2,
+        hoursWorked: 40,
+        pendingApprovalHours: 40,
+        billableValue: 5680,
+        openRisks: 0,
+        sharedOverlapHours: 160,
+        budgetPrevisto: 285000,
+        statusBreakdown: [
+          { label: "Em andamento", count: 3, color: "#1d4ed8" },
+          { label: "Concluída", count: 2, color: "#16a34a" },
+          { label: "A fazer", count: 1, color: "#0ea5e9" },
+          { label: "Bloqueada", count: 0, color: "#dc2626" }
+        ],
+        risks: []
+      }
+    };
+
+    const formatBRL = (val) =>
+      new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 }).format(val);
+
+    function hasPermission(profile, requiredPerms) {
+      if (!requiredPerms || requiredPerms.length === 0) return true;
+      return requiredPerms.some((p) => profile.permissions.includes(p));
+    }
+
+    function renderMenu(profile) {
+      const html = MENU_GROUPS.map((group) => {
+        const visibleItems = group.items.filter((item) => hasPermission(profile, item.permissions));
+        if (visibleItems.length === 0) return "";
+        const linksHtml = visibleItems
+          .map(
+            (item) => `
+            <a href="#" class="gmud-nav-link ${item.active ? "active" : ""}" onclick="event.preventDefault()">
+              <i class="bi ${item.icon}"></i>
+              <span>${item.label}</span>
+            </a>`
+          )
+          .join("");
+        return `<div><div class="gmud-nav-section-title">${group.section}</div>${linksHtml}</div>`;
+      }).join("");
+
+      document.getElementById("sidebarMenuDesktop").innerHTML = html;
+      document.getElementById("sidebarMenuMobile").innerHTML = html;
+    }
+
+    function populateUnitSelect(profile) {
+      const select = document.getElementById("unitFilter");
+      const hint = document.getElementById("unitFilterHint");
+      select.innerHTML = "";
+
+      if (profile.isAdmin) {
+        const allOpt = document.createElement("option");
+        allOpt.value = "ALL";
+        allOpt.textContent = "Todas as Unidades (Visão Geral)";
+        select.appendChild(allOpt);
+      }
+
+      profile.allowedUnits
+        .filter((id) => id !== "ALL")
+        .forEach((id) => {
+          const opt = document.createElement("option");
+          opt.value = id;
+          opt.textContent = UNITS[id].name;
+          select.appendChild(opt);
+        });
+
+      select.value = profile.defaultUnit;
+      select.disabled = !profile.isAdmin && profile.allowedUnits.length === 1;
+
+      if (profile.isAdmin) {
+        hint.textContent = "Perfil Admin: pode alternar entre visão geral ou unidade específica.";
+      } else {
+        hint.textContent = "Perfil Gestor: restrito à sua unidade vinculada.";
+      }
+    }
+
+    function getAggregatedMetrics(selectedUnit) {
+      const unitIds = selectedUnit === "ALL" ? ["1", "2"] : [selectedUnit];
+      const list = unitIds.map((id) => DATASET[id]);
+
+      const activeProjects = list.reduce((acc, d) => acc + d.activeProjects, 0);
+      const atRiskProjects = list.reduce((acc, d) => acc + d.atRiskProjects, 0);
+      const avgCompletion = Math.round(list.reduce((acc, d) => acc + d.avgCompletion, 0) / list.length);
+      const totalTasks = list.reduce((acc, d) => acc + d.totalTasks, 0);
+      const blockedTasks = list.reduce((acc, d) => acc + d.blockedTasks, 0);
+      const hoursWorked = list.reduce((acc, d) => acc + d.hoursWorked, 0);
+      const pendingApprovalHours = list.reduce((acc, d) => acc + d.pendingApprovalHours, 0);
+      const billableValue = list.reduce((acc, d) => acc + d.billableValue, 0);
+      const openRisks = list.reduce((acc, d) => acc + d.openRisks, 0);
+      const sharedOverlapHours = list.reduce((acc, d) => acc + d.sharedOverlapHours, 0);
+
+      const statusMap = new Map();
+      list.forEach((d) =>
+        d.statusBreakdown.forEach((s) => {
+          const current = statusMap.get(s.label) || { label: s.label, count: 0, color: s.color };
+          current.count += s.count;
+          statusMap.set(s.label, current);
+        })
+      );
+
+      const risks = list.flatMap((d) => d.risks);
+
+      return {
+        unitIds,
+        activeProjects,
+        atRiskProjects,
+        avgCompletion,
+        totalTasks,
+        blockedTasks,
+        hoursWorked,
+        pendingApprovalHours,
+        billableValue,
+        openRisks,
+        sharedOverlapHours,
+        statusBreakdown: Array.from(statusMap.values()),
+        risks
+      };
+    }
+
+    function renderDashboard() {
+      const profileKey = document.getElementById("profileSelect").value;
+      const profile = PROFILES[profileKey];
+      const selectedUnit = document.getElementById("unitFilter").value;
+      const riskFilter = document.getElementById("riskFilter").value;
+
+      document.getElementById("userNameLabel").textContent = profile.name;
+      document.getElementById("userRoleLabel").textContent = profile.role;
+      document.getElementById("userAvatarBadge").textContent = profile.avatar;
+
+      const scopeText =
+        selectedUnit === "ALL"
+          ? "Escopo: Todas as Unidades (Visão Geral)"
+          : `Escopo: ${UNITS[selectedUnit].name}`;
+      document.getElementById("activeScopeBadge").textContent = scopeText;
+      document.getElementById("sidebarScopeLabel").textContent =
+        selectedUnit === "ALL" ? "Consolidado" : UNITS[selectedUnit].name;
+
+      const m = getAggregatedMetrics(selectedUnit);
+
+      // KPIs
+      document.getElementById("kpiCardsRow").innerHTML = `
+        <div class="col-12 col-sm-6 col-xl-3">
+          <div class="gmud-card p-3 h-100">
+            <div class="d-flex justify-content-between text-body-secondary small mb-1">
+              <span>Projetos Ativos</span>
+              <i class="bi bi-folder2-open text-primary"></i>
+            </div>
+            <div class="gmud-kpi-value">${m.activeProjects}</div>
+            <div class="small mt-2">
+              <span class="badge text-bg-warning-subtle text-warning-emphasis">${m.atRiskProjects} em risco</span>
+              <span class="text-body-secondary ms-1">Média ${m.avgCompletion}%</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-12 col-sm-6 col-xl-3">
+          <div class="gmud-card p-3 h-100">
+            <div class="d-flex justify-content-between text-body-secondary small mb-1">
+              <span>Tarefas Operacionais</span>
+              <i class="bi bi-check2-square text-success"></i>
+            </div>
+            <div class="gmud-kpi-value">${m.totalTasks}</div>
+            <div class="small mt-2">
+              <span class="badge text-bg-danger-subtle text-danger">${m.blockedTasks} bloqueada(s)</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-12 col-sm-6 col-xl-3">
+          <div class="gmud-card p-3 h-100">
+            <div class="d-flex justify-content-between text-body-secondary small mb-1">
+              <span>Horas &amp; Billable</span>
+              <i class="bi bi-cash-coin text-info"></i>
+            </div>
+            <div class="gmud-kpi-value">${formatBRL(m.billableValue)}</div>
+            <div class="small mt-2 text-body-secondary">
+              ${m.hoursWorked}h lançadas • ${m.pendingApprovalHours}h pendentes
+            </div>
+          </div>
+        </div>
+
+        <div class="col-12 col-sm-6 col-xl-3">
+          <div class="gmud-card p-3 h-100">
+            <div class="d-flex justify-content-between text-body-secondary small mb-1">
+              <span>Governança</span>
+              <i class="bi bi-shield-exclamation text-danger"></i>
+            </div>
+            <div class="gmud-kpi-value">${m.openRisks} riscos</div>
+            <div class="small mt-2 text-body-secondary">
+              ${m.sharedOverlapHours}h estimadas em sobreposição
+            </div>
+          </div>
+        </div>
+      `;
+
+      // Gráfico de barras simples (Orçamento Previsto por unidade no escopo)
+      document.getElementById("barChartTitle").textContent =
+        selectedUnit === "ALL" ? "Orçamento Previsto por Unidade" : `Orçamento Previsto — ${UNITS[selectedUnit].name}`;
+
+      const maxBudget = Math.max(...m.unitIds.map((id) => DATASET[id].budgetPrevisto), 1);
+      document.getElementById("budgetChartContainer").innerHTML = m.unitIds
+        .map((id) => {
+          const item = DATASET[id];
+          const pct = Math.round((item.budgetPrevisto / maxBudget) * 100);
+          return `
+            <div>
+              <div class="d-flex justify-content-between small mb-1">
+                <span class="fw-semibold">${item.unitName}</span>
+                <span>${formatBRL(item.budgetPrevisto)}</span>
+              </div>
+              <div class="gmud-chart-bar-track">
+                <div class="gmud-chart-bar-fill bg-primary" style="width: ${pct}%"></div>
+              </div>
+            </div>`;
+        })
+        .join("");
+
+      // Distribuição de tarefas
+      const maxStatus = Math.max(...m.statusBreakdown.map((s) => s.count), 1);
+      document.getElementById("taskStatusContainer").innerHTML = m.statusBreakdown
+        .map((s) => {
+          const pct = Math.round((s.count / maxStatus) * 100);
+          return `
+            <div>
+              <div class="d-flex justify-content-between small mb-1">
+                <span>${s.label}</span>
+                <span class="fw-semibold">${s.count}</span>
+              </div>
+              <div class="gmud-chart-bar-track">
+                <div class="gmud-chart-bar-fill" style="width: ${pct}%; background-color: ${s.color};"></div>
+              </div>
+            </div>`;
+        })
+        .join("");
+
+      // Tabela de riscos
+      const filteredRisks =
+        riskFilter === "RISK_ONLY" ? m.risks.filter((r) => r.severity === "CRITICA" || r.severity === "ALTA") : m.risks;
+
+      const tbody = document.getElementById("risksTableBody");
+      if (filteredRisks.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="text-center text-body-secondary py-4">Nenhum risco aberto para o filtro selecionado.</td></tr>`;
+      } else {
+        tbody.innerHTML = filteredRisks
+          .map((r) => {
+            const badgeClass =
+              r.severity === "CRITICA"
+                ? "text-bg-danger"
+                : r.severity === "ALTA"
+                ? "text-bg-warning"
+                : "text-bg-info";
+            return `
+              <tr>
+                <td>${r.unit}</td>
+                <td class="fw-medium">${r.project}</td>
+                <td>${r.title}</td>
+                <td><span class="badge ${badgeClass}">${r.severity}</span></td>
+                <td class="text-end">${r.days}d</td>
+              </tr>`;
+          })
+          .join("");
+      }
+    }
+
+    function onProfileChange() {
+      const profile = PROFILES[document.getElementById("profileSelect").value];
+      renderMenu(profile);
+      populateUnitSelect(profile);
+      renderDashboard();
+    }
+
+    // Tema Light / Dark
+    document.getElementById("themeToggleBtn").addEventListener("click", () => {
+      const htmlEl = document.documentElement;
+      const isDark = htmlEl.getAttribute("data-bs-theme") === "dark";
+      const nextTheme = isDark ? "light" : "dark";
+      htmlEl.setAttribute("data-bs-theme", nextTheme);
+      document.getElementById("themeIcon").className = nextTheme === "dark" ? "bi bi-sun" : "bi bi-moon-stars";
+      document.getElementById("themeLabel").textContent = nextTheme === "dark" ? "Light" : "Dark";
+    });
+
+    document.getElementById("profileSelect").addEventListener("change", onProfileChange);
+    document.getElementById("applyFiltersBtn").addEventListener("click", renderDashboard);
+    document.getElementById("unitFilter").addEventListener("change", renderDashboard);
+    document.getElementById("resetFiltersBtn").addEventListener("click", () => {
+      const profile = PROFILES[document.getElementById("profileSelect").value];
+      document.getElementById("unitFilter").value = profile.defaultUnit;
+      document.getElementById("periodFilter").value = "2026-12";
+      document.getElementById("riskFilter").value = "ALL";
+      renderDashboard();
+    });
+
+    // Inicialização
+    onProfileChange();
+  </script>
+</body>
+</html>

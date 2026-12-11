@@ -1,0 +1,128 @@
+{
+  "info": {
+    "_postman_id": "8f7b4e2d-6c31-4f90-9c1a-5d2a7e4b1f80",
+    "name": "GEMUD - ViaCEP Smoke Test",
+    "description": "Smoke test externo para validar conectividade HTTP, resposta JSON e contrato básico da API ViaCEP durante o CI/CD.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Consultar CEP válido - 01001-000",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "https://viacep.com.br/ws/01001000/json/",
+          "protocol": "https",
+          "host": [
+            "viacep",
+            "com",
+            "br"
+          ],
+          "path": [
+            "ws",
+            "01001000",
+            "json"
+          ]
+        },
+        "description": "Valida uma chamada GET pública e a estrutura básica da resposta do ViaCEP."
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"ViaCEP retorna HTTP 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test(\"Resposta possui Content-Type JSON\", function () {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+              "});",
+              "",
+              "pm.test(\"Resposta é um JSON válido\", function () {",
+              "    pm.response.to.be.json;",
+              "});",
+              "",
+              "const body = pm.response.json();",
+              "",
+              "pm.test(\"CEP retornado está correto\", function () {",
+              "    pm.expect(body.cep).to.eql(\"01001-000\");",
+              "});",
+              "",
+              "pm.test(\"Logradouro não está vazio\", function () {",
+              "    pm.expect(body.logradouro).to.be.a(\"string\").and.not.empty;",
+              "});",
+              "",
+              "pm.test(\"UF retornada é SP\", function () {",
+              "    pm.expect(body.uf).to.eql(\"SP\");",
+              "});",
+              "",
+              "pm.test(\"Localidade retornada é São Paulo\", function () {",
+              "    pm.expect(body.localidade).to.eql(\"São Paulo\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Consultar CEP inválido - 00000-000",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "https://viacep.com.br/ws/00000000/json/",
+          "protocol": "https",
+          "host": [
+            "viacep",
+            "com",
+            "br"
+          ],
+          "path": [
+            "ws",
+            "00000000",
+            "json"
+          ]
+        },
+        "description": "Valida o comportamento do ViaCEP para um CEP inexistente."
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"ViaCEP responde HTTP 200 para CEP inexistente\", function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "pm.test(\"Resposta é um JSON válido\", function () {",
+              "    pm.response.to.be.json;",
+              "});",
+              "",
+              "const body = pm.response.json();",
+              "",
+              "pm.test(\"API informa que o CEP não foi encontrado\", function () {",
+              "    pm.expect(String(body.erro)).to.eql(\"true\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
