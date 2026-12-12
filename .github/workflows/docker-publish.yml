@@ -1,0 +1,383 @@
+name: gmud CI/CD
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+env:
+  BASE_URL: http://backend:8080
+
+jobs:
+  backend-test:
+    name: Backend Tests and Coverage
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      - name: Build, Test and Verify JaCoCo Coverage
+        working-directory: backend
+        shell: bash
+        run: |
+          set +e
+
+          for attempt in 1 2 3 4 5; do
+            echo "Maven build attempt ${attempt}/5"
+            log_file="${RUNNER_TEMP}/maven-verify-${attempt}.log"
+            mvn -B -ntp -U \
+              -Dmaven.wagon.http.retryHandler.count=5 \
+              clean verify 2>&1 | tee "$log_file"
+            status=${PIPESTATUS[0]}
+
+            if [ "$status" -eq 0 ]; then
+              exit 0
+            fi
+
+            if ! grep -Eqi 'status code: 429|Too Many Requests' "$log_file"; then
+              exit "$status"
+            fi
+
+            if [ "$attempt" -eq 5 ]; then
+              echo "Maven build failed after 5 attempts due to Maven Central rate limiting."
+              exit "$status"
+            fi
+
+            echo "Maven Central rate-limited this attempt; retrying in $((attempt * 15)) seconds."
+            sleep "$((attempt * 15))"
+          done
+
+      - name: Upload JaCoCo Report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: jacoco-report
+          path: backend/target/site/jacoco/
+          if-no-files-found: ignore
+
+  newman-image:
+    name: Newman Docker Build and Push
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+
+      - name: Build Newman Docker Image
+        run: |
+          docker build \
+            -f newman/Dockerfile \
+            -t loesterbotelho/gmud-newman:${GITHUB_SHA} \
+            ./newman
+
+      - name: Docker Hub Login
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v4
+        with:
+          username: loesterbotelho
+          password: ${{ secrets.DOCKERHUB }}
+
+      - name: Push Newman CI Image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          docker push loesterbotelho/gmud-newman:${GITHUB_SHA}
+
+  docker-integration-test:
+    name: Docker Integration and Newman API Tests
+    runs-on: ubuntu-latest
+    needs:
+      - backend-test
+      - newman-image
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+
+      - name: Configure Docker Environment
+        shell: bash
+        run: |
+          cp .env.example .env
+
+          set_env() {
+            local key="$1"
+            local value="$2"
+
+            if grep -q "^${key}=" .env; then
+              sed -i "s|^${key}=.*|${key}=${value}|" .env
+            else
+              printf '%s=%s\n' "$key" "$value" >> .env
+            fi
+          }
+
+          if [ "${GITHUB_EVENT_NAME}" = "push" ] && \
+             [ "${GITHUB_REF}" = "refs/heads/main" ]; then
+            IMAGE_ENV=prd
+          else
+            IMAGE_ENV=dev
+          fi
+
+          set_env DOCKERHUB_USERNAME loesterbotelho
+          set_env DOCKER_IMAGE_ENV "$IMAGE_ENV"
+          set_env POSTGRES_IMAGE_TAG 17-alpine
+          set_env POSTGRES_DB gmud
+          set_env POSTGRES_USER postgres
+          set_env POSTGRES_PASSWORD postgres
+          set_env JWT_SECRET gmud-CI-Only-Secret-For-Integration-Tests-2026-Long-Enough
+
+      - name: Validate Docker Compose
+        run: docker compose config --quiet
+
+      - name: Build Docker Images
+        run: docker compose build backend frontend
+
+      - name: Prepare PostgreSQL Image
+        run: |
+          docker pull postgres:17-alpine
+          docker tag postgres:17-alpine loesterbotelho/gmud-postgres:17-alpine
+
+      - name: Start All Docker Compose Services
+        run: docker compose up -d --wait --wait-timeout 180
+
+      - name: Wait for Backend and Flyway Migrations
+        shell: bash
+        run: |
+          for i in {1..60}; do
+            if curl --fail --silent http://localhost:8080/actuator/health > /tmp/backend-health.json; then
+              echo "Backend is healthy."
+              cat /tmp/backend-health.json
+              exit 0
+            fi
+
+            echo "Waiting for Spring Boot and Flyway... ($i/60)"
+            sleep 5
+          done
+
+          docker compose logs backend
+          exit 1
+
+      - name: Validate Frontend
+        shell: bash
+        run: |
+          for i in {1..30}; do
+            if curl --fail --silent http://localhost:4200/ > /dev/null; then
+              echo "Frontend is available."
+              exit 0
+            fi
+
+            echo "Waiting for frontend... ($i/30)"
+            sleep 5
+          done
+
+          docker compose logs frontend
+          exit 1
+
+      - name: Prepare Newman Docker Image
+        shell: bash
+        run: |
+          if [ "${GITHUB_EVENT_NAME}" = "push" ] && \
+             [ "${GITHUB_REF}" = "refs/heads/main" ]; then
+
+            docker pull loesterbotelho/gmud-newman:${GITHUB_SHA}
+
+            docker tag \
+              loesterbotelho/gmud-newman:${GITHUB_SHA} \
+              gmud-newman:ci
+          else
+            docker build \
+              -f newman/Dockerfile \
+              -t gmud-newman:ci \
+              ./newman
+          fi
+
+      - name: Prepare Newman Reports Directory
+        run: |
+          mkdir -p newman/reports
+          chmod 777 newman/reports
+
+      - name: Execute Newman API Integration Tests
+        shell: bash
+        run: |
+          BACKEND_CONTAINER="$(docker compose ps -q backend)"
+
+          if [ -z "$BACKEND_CONTAINER" ]; then
+            echo "Backend container not found."
+            exit 1
+          fi
+
+          COMPOSE_NETWORK="$(docker inspect "$BACKEND_CONTAINER" \
+            --format '{{range $network, $_ := .NetworkSettings.Networks}}{{println $network}}{{end}}' \
+            | head -n 1)"
+
+          if [ -z "$COMPOSE_NETWORK" ]; then
+            echo "Docker Compose network not found."
+            exit 1
+          fi
+
+          echo "Using Docker network: $COMPOSE_NETWORK"
+
+          JWT_SECRET="$(sed -n 's/^JWT_SECRET=//p' .env | tail -n 1)"
+
+          if [ -z "$JWT_SECRET" ]; then
+            echo "JWT_SECRET is required to generate integration-test JWTs."
+            exit 1
+          fi
+
+          JWT_SECRET_BASE64="$(printf '%s' "$JWT_SECRET" | base64 | tr -d '\n' | tr '+/' '-_' | tr -d '=')"
+
+          rm -f newman/reports/newman-report.json
+
+          set +e
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            --env HOME=/tmp \
+            --network "$COMPOSE_NETWORK" \
+            -v "$PWD/newman/reports:/reports" \
+            gmud-newman:ci \
+            --env-var "baseUrl=${BASE_URL}" \
+            --env-var "jwtSecretBase64=${JWT_SECRET_BASE64}" \
+            --reporters cli,json \
+            --reporter-json-export /reports/newman-report.json
+          NEWMAN_EXIT_CODE=$?
+
+          if [ -f newman/reports/newman-report.json ]; then
+            NEWMAN_REDACT_VALUE="$JWT_SECRET" python3 - <<'PY'
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          report_path = Path("newman/reports/newman-report.json")
+          report = json.loads(report_path.read_text(encoding="utf-8"))
+          sensitive_names = {"jwtsecret", "jwtsecretbase64", "admintoken", "usertoken", "expiredtoken", "invalidsignaturetoken", "accesstoken", "refreshtoken", "authorization", "password"}
+          jwt_pattern = re.compile(r"(?:Bearer\s+)?eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+")
+          sensitive_values = [os.environ["NEWMAN_REDACT_VALUE"]] if os.environ.get("NEWMAN_REDACT_VALUE") else []
+
+          def redact(value, parent_key=""):
+              if isinstance(value, dict):
+                  variable_name = str(value.get("key", "")).lower()
+                  for key, nested in list(value.items()):
+                      normalized_key = str(key).lower()
+                      if normalized_key in sensitive_names or (normalized_key == "value" and variable_name in sensitive_names):
+                          value[key] = "[REDACTED]"
+                      else:
+                          value[key] = redact(nested, normalized_key)
+                  return value
+              elif isinstance(value, list):
+                  return [redact(nested, parent_key) for nested in value]
+              elif isinstance(value, str):
+                  value = jwt_pattern.sub("[REDACTED]", value)
+                  for sensitive_value in sensitive_values:
+                      value = value.replace(sensitive_value, "[REDACTED]")
+                  return value
+              return value
+
+          report = redact(report)
+          report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          PY
+          fi
+
+          exit "$NEWMAN_EXIT_CODE"
+
+      - name: Upload Newman API Test Report
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: newman-api-report
+          path: newman/reports/newman-report.json
+          if-no-files-found: ignore
+
+      - name: Display Container Status
+        if: always()
+        run: docker compose ps
+
+      - name: Display Logs on Failure
+        if: failure()
+        run: docker compose logs backend postgres frontend
+
+      - name: Stop Integration Environment
+        if: always()
+        run: docker compose down --volumes --remove-orphans
+
+  docker-publish:
+    name: Docker Build and Push
+    runs-on: ubuntu-latest
+    needs:
+      - backend-test
+      - newman-image
+      - docker-integration-test
+
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v6
+
+      - name: Configure Docker Image Environment
+        shell: bash
+        run: |
+          cp .env.example .env
+
+          set_env() {
+            local key="$1"
+            local value="$2"
+
+            if grep -q "^${key}=" .env; then
+              sed -i "s|^${key}=.*|${key}=${value}|" .env
+            else
+              printf '%s=%s\n' "$key" "$value" >> .env
+            fi
+          }
+
+          set_env DOCKERHUB_USERNAME loesterbotelho
+          set_env DOCKER_IMAGE_ENV prd
+          set_env POSTGRES_IMAGE_TAG 17-alpine
+          set_env POSTGRES_DB gmud
+          set_env POSTGRES_USER postgres
+          set_env POSTGRES_PASSWORD postgres
+          set_env JWT_SECRET gmud-CI-Only-Secret-For-Integration-Tests-2026-Long-Enough
+
+      - name: Validate Docker Compose
+        run: docker compose config --quiet
+
+      - name: Docker Hub Login
+        uses: docker/login-action@v4
+        with:
+          username: loesterbotelho
+          password: ${{ secrets.DOCKERHUB }}
+
+      - name: Prepare PostgreSQL Image
+        run: |
+          docker pull postgres:17-alpine
+          docker tag postgres:17-alpine loesterbotelho/gmud-postgres:17-alpine
+
+      - name: Build Production Docker Images
+        run: docker compose build backend frontend
+
+      - name: Push All Docker Images to Docker Hub
+        run: |
+          docker compose push backend frontend postgres
+
+      - name: Promote Newman Image to Production
+        run: |
+          docker pull loesterbotelho/gmud-newman:${GITHUB_SHA}
+
+          docker tag \
+            loesterbotelho/gmud-newman:${GITHUB_SHA} \
+            loesterbotelho/gmud-newman:prd
+
+          docker push loesterbotelho/gmud-newman:prd

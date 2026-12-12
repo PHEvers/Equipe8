@@ -39,6 +39,7 @@ public class GlobalExceptionHandler {
         String mensagem = messageSource.getMessage(
                 ex.getMessageKey(),
                 ex.getArgs(),
+                ex.getMessageKey(),
                 locale
         );
 
@@ -62,6 +63,7 @@ public class GlobalExceptionHandler {
         String mensagem = messageSource.getMessage(
                 ex.getMessageKey(),
                 ex.getArgs(),
+                ex.getMessageKey(),
                 locale
         );
 

@@ -25,9 +25,11 @@ class MessageAndOpenApiConfigTest {
         // Act
         var source = (ReloadableResourceBundleMessageSource) config.messageSource();
         String message = source.getMessage("error.validation", null, Locale.of("pt", "BR"));
+        String scopeMessage = source.getMessage("decisaoExecutiva.escopoExclusivo", null, Locale.of("pt", "BR"));
 
         // Assert
         assertThat(source.getBasenameSet()).containsExactly("classpath:messages");
+        assertThat(scopeMessage).contains("exatamente um escopo");
         assertThat(message).isEqualTo("Dados informados são inválidos.");
         assertThatThrownBy(() -> source.getMessage("chave.inexistente", null, Locale.of("pt", "BR")))
                 .isInstanceOf(NoSuchMessageException.class);
@@ -78,5 +80,20 @@ class MessageAndOpenApiConfigTest {
         assertThat(openApi.getInfo().getVersion()).isEqualTo("1.0.0");
         assertThat(openApi.getInfo().getDescription()).contains(
                 "mudanças", "projetos", "equipes", "unidades de negócio", "alocações profissionais");
+    }
+
+    @Test
+    @DisplayName("Publishes exactly-one decision scope in OpenAPI")
+    void publishesDecisionScopeRule() {
+        var requestSchema = new io.swagger.v3.oas.models.media.Schema<>().type("object");
+        var openApi = new io.swagger.v3.oas.models.OpenAPI().components(
+                new io.swagger.v3.oas.models.Components().addSchemas("DecisaoExecutivaRequestDto", requestSchema));
+
+        new OpenApiConfig().decisionScopeContract().customise(openApi);
+
+        assertThat(requestSchema.getDescription()).contains("exatamente um escopo");
+        assertThat(requestSchema.getOneOf()).hasSize(4);
+        assertThat(requestSchema.getOneOf()).extracting(schema -> schema.getRequired().getFirst())
+                .containsExactly("unidadeNegocioId", "projetoId", "sobreposicaoId", "riscoId");
     }
 }

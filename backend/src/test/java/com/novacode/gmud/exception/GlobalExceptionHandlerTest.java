@@ -38,7 +38,7 @@ class GlobalExceptionHandlerTest {
     @Test
     void deveMapearRegistroAusentePara404ComMensagemTraduzida() {
         Locale locale = Locale.forLanguageTag("pt-BR");
-        when(messageSource.getMessage("projeto.notfound", new Object[]{"id-1"}, locale))
+        when(messageSource.getMessage(eq("projeto.notfound"), any(Object[].class), eq("projeto.notfound"), eq(locale)))
                 .thenReturn("Projeto não encontrado");
 
         var result = handler.tratarRegistroNaoEncontrado(
@@ -53,7 +53,7 @@ class GlobalExceptionHandlerTest {
     @Test
     void deveMapearRegraDeNegocioPara400() {
         Locale locale = Locale.US;
-        when(messageSource.getMessage(eq("tarefa.autoDependencia"), any(Object[].class), eq(locale)))
+        when(messageSource.getMessage(eq("tarefa.autoDependencia"), any(Object[].class), eq("tarefa.autoDependencia"), eq(locale)))
                 .thenReturn("Self dependency is not allowed");
 
         var result = handler.tratarRegraDeNegocio(new RegraDeNegocioException("tarefa.autoDependencia"), locale);
