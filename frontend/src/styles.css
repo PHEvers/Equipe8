@@ -1,179 +1,292 @@
 /*
- * UI/UX Design System
- * Core theme colors — Light Mode and Dark Mode
- * Compatible with HTML5, CSS3, Angular and Bootstrap 5.3+
+ * GMUD — Design System (Light Mode & Dark Mode)
+ * Alinhado a Bootstrap 5.3.9 e aos tokens oficiais do GMUD.
  */
 
 :root,
-[data-theme="light"],
-[data-bs-theme="light"] {
+[data-theme='light'],
+[data-bs-theme='light'] {
   color-scheme: light;
 
-  /* Primary blue */
-  --color-primary: #2563EB;
-  --color-primary-hover: #1D4ED8;
-  --color-primary-active: #1E40AF;
-  --color-primary-light: #DBEAFE;
-  --color-primary-subtle: #EFF6FF;
+  /* Tokens oficiais GMUD */
+  --gmud-primary: #1d4ed8;
+  --gmud-primary-soft: rgba(29, 78, 216, 0.1);
+  --gmud-bg-app: #f4f6fa;
+  --gmud-bg-surface: #ffffff;
+  --gmud-bg-sidebar: #ffffff;
+  --gmud-border: #e2e8f0;
+  --gmud-text-muted: #64748b;
+  --gmud-sidebar-width: 264px;
 
-  /* Neutral surfaces */
-  --color-background: #F8FAFC;
-  --color-surface: #FFFFFF;
-  --color-surface-secondary: #F1F5F9;
-  --color-surface-tertiary: #E2E8F0;
+  /* Paleta estendida e semântica */
+  --color-primary: #1d4ed8;
+  --color-primary-hover: #1e40af;
+  --color-primary-active: #1e3a8a;
+  --color-primary-light: #dbeafe;
+  --color-primary-subtle: #eff6ff;
 
-  /* Text */
-  --color-text-primary: #0F172A;
+  --color-background: var(--gmud-bg-app);
+  --color-surface: var(--gmud-bg-surface);
+  --color-surface-secondary: #f1f5f9;
+  --color-surface-tertiary: #e2e8f0;
+
+  --color-text-primary: #0f172a;
   --color-text-secondary: #475569;
-  --color-text-muted: #94A3B8;
-  --color-text-inverse: #FFFFFF;
+  --color-text-muted: var(--gmud-text-muted);
+  --color-text-inverse: #ffffff;
 
-  /* Borders */
-  --color-border: #E2E8F0;
-  --color-border-strong: #CBD5E1;
+  --color-border: var(--gmud-border);
+  --color-border-strong: #cbd5e1;
 
-  /* Semantic colors */
-  --color-success: #16A34A;
-  --color-success-subtle: #DCFCE7;
-  --color-warning: #D97706;
-  --color-warning-subtle: #FEF3C7;
-  --color-error: #DC2626;
-  --color-error-subtle: #FEE2E2;
-  --color-info: #0284C7;
-  --color-info-subtle: #E0F2FE;
-  --color-neutral: #64748B;
-  --color-neutral-subtle: #F1F5F9;
+  --color-success: #16a34a;
+  --color-success-subtle: #dcfce7;
+  --color-warning: #d97706;
+  --color-warning-subtle: #fef3c7;
+  --color-error: #dc2626;
+  --color-error-subtle: #fee2e2;
+  --color-info: #0284c7;
+  --color-info-subtle: #e0f2fe;
 
-  /* Component aliases */
-  --app-background: var(--color-background);
-  --app-surface: var(--color-surface);
-  --app-text: var(--color-text-primary);
-  --app-border: var(--color-border);
-
-  /* Bootstrap 5.3+ integration */
-  --bs-primary: var(--color-primary);
-  --bs-primary-rgb: 37, 99, 235;
-  --bs-success: var(--color-success);
-  --bs-success-rgb: 22, 163, 74;
-  --bs-warning: var(--color-warning);
-  --bs-warning-rgb: 217, 119, 6;
-  --bs-danger: var(--color-error);
-  --bs-danger-rgb: 220, 38, 38;
-  --bs-info: var(--color-info);
-  --bs-info-rgb: 2, 132, 199;
-  --bs-body-bg: var(--color-background);
+  --bs-primary: var(--gmud-primary);
+  --bs-primary-rgb: 29, 78, 216;
+  --bs-body-bg: var(--gmud-bg-app);
   --bs-body-color: var(--color-text-primary);
   --bs-secondary-bg: var(--color-surface-secondary);
-  --bs-tertiary-bg: var(--color-surface);
-  --bs-border-color: var(--color-border);
-  --bs-link-color: var(--color-primary);
+  --bs-tertiary-bg: var(--gmud-bg-surface);
+  --bs-border-color: var(--gmud-border);
+  --bs-link-color: var(--gmud-primary);
   --bs-link-hover-color: var(--color-primary-hover);
 }
 
-[data-theme="dark"],
-[data-bs-theme="dark"] {
+[data-theme='dark'],
+[data-bs-theme='dark'] {
   color-scheme: dark;
 
-  /* Primary blue */
-  --color-primary: #3B82F6;
-  --color-primary-hover: #60A5FA;
-  --color-primary-active: #93C5FD;
-  --color-primary-light: #1E3A8A;
+  /* Tokens oficiais GMUD */
+  --gmud-primary: #60a5fa;
+  --gmud-primary-soft: rgba(96, 165, 250, 0.14);
+  --gmud-bg-app: #0b1120;
+  --gmud-bg-surface: #111827;
+  --gmud-bg-sidebar: #0f172a;
+  --gmud-border: #1e293b;
+  --gmud-text-muted: #94a3b8;
+  --gmud-sidebar-width: 264px;
+
+  /* Paleta estendida e semântica */
+  --color-primary: #60a5fa;
+  --color-primary-hover: #93c5fd;
+  --color-primary-active: #bfdbfe;
+  --color-primary-light: #1e3a8a;
   --color-primary-subtle: #172554;
 
-  /* Neutral surfaces */
-  --color-background: #020617;
-  --color-surface: #0F172A;
-  --color-surface-secondary: #1E293B;
+  --color-background: var(--gmud-bg-app);
+  --color-surface: var(--gmud-bg-surface);
+  --color-surface-secondary: #1e293b;
   --color-surface-tertiary: #334155;
 
-  /* Text */
-  --color-text-primary: #F8FAFC;
-  --color-text-secondary: #CBD5E1;
-  --color-text-muted: #94A3B8;
-  --color-text-inverse: #0F172A;
+  --color-text-primary: #f8fafc;
+  --color-text-secondary: #cbd5e1;
+  --color-text-muted: var(--gmud-text-muted);
+  --color-text-inverse: #0f172a;
 
-  /* Borders */
-  --color-border: #334155;
-  --color-border-strong: #475569;
+  --color-border: var(--gmud-border);
+  --color-border-strong: #334155;
 
-  /* Semantic colors */
-  --color-success: #22C55E;
-  --color-success-subtle: #14532D;
-  --color-warning: #F59E0B;
-  --color-warning-subtle: #78350F;
-  --color-error: #F87171;
-  --color-error-subtle: #7F1D1D;
-  --color-info: #38BDF8;
-  --color-info-subtle: #164E63;
-  --color-neutral: #94A3B8;
-  --color-neutral-subtle: #334155;
+  --color-success: #22c55e;
+  --color-success-subtle: #14532d;
+  --color-warning: #f59e0b;
+  --color-warning-subtle: #78350f;
+  --color-error: #f87171;
+  --color-error-subtle: #7f1d1d;
+  --color-info: #38bdf8;
+  --color-info-subtle: #164e63;
 
-  /* Component aliases */
-  --app-background: var(--color-background);
-  --app-surface: var(--color-surface);
-  --app-text: var(--color-text-primary);
-  --app-border: var(--color-border);
-
-  /* Bootstrap 5.3+ integration */
-  --bs-primary: var(--color-primary);
-  --bs-primary-rgb: 59, 130, 246;
-  --bs-success: var(--color-success);
-  --bs-success-rgb: 34, 197, 94;
-  --bs-warning: var(--color-warning);
-  --bs-warning-rgb: 245, 158, 11;
-  --bs-danger: var(--color-error);
-  --bs-danger-rgb: 248, 113, 113;
-  --bs-info: var(--color-info);
-  --bs-info-rgb: 56, 189, 248;
-  --bs-body-bg: var(--color-background);
+  --bs-primary: var(--gmud-primary);
+  --bs-primary-rgb: 96, 165, 250;
+  --bs-body-bg: var(--gmud-bg-app);
   --bs-body-color: var(--color-text-primary);
   --bs-secondary-bg: var(--color-surface-secondary);
-  --bs-tertiary-bg: var(--color-surface);
-  --bs-border-color: var(--color-border);
-  --bs-link-color: var(--color-primary);
+  --bs-tertiary-bg: var(--gmud-bg-surface);
+  --bs-border-color: var(--gmud-border);
+  --bs-link-color: var(--gmud-primary);
   --bs-link-hover-color: var(--color-primary-hover);
 }
 
-/* Base application styles */
 html,
 body {
   min-height: 100%;
-  background-color: var(--color-background);
+  background-color: var(--gmud-bg-app);
   color: var(--color-text-primary);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  overflow-x: hidden;
 }
 
 body {
   margin: 0;
 }
 
-/* Reusable components */
-.app-surface {
-  background-color: var(--color-surface);
-  color: var(--color-text-primary);
-  border: 1px solid var(--color-border);
+/* Layout Shell GMUD */
+.gmud-shell {
+  display: flex;
+  min-height: 100vh;
+  background-color: var(--gmud-bg-app);
 }
 
-.app-surface-secondary {
-  background-color: var(--color-surface-secondary);
-  color: var(--color-text-primary);
+.gmud-sidebar-desktop {
+  width: var(--gmud-sidebar-width);
+  flex-shrink: 0;
+  background-color: var(--gmud-bg-sidebar);
+  border-right: 1px solid var(--gmud-border);
+  display: none;
+  flex-direction: column;
 }
 
-.btn-primary {
-  --bs-btn-color: #FFFFFF;
-  --bs-btn-bg: var(--color-primary);
-  --bs-btn-border-color: var(--color-primary);
-  --bs-btn-hover-color: #FFFFFF;
-  --bs-btn-hover-bg: var(--color-primary-hover);
-  --bs-btn-hover-border-color: var(--color-primary-hover);
-  --bs-btn-active-bg: var(--color-primary-active);
-  --bs-btn-active-border-color: var(--color-primary-active);
+@media (min-width: 992px) {
+  .gmud-sidebar-desktop {
+    display: flex;
+  }
 }
 
-.text-muted {
-  color: var(--color-text-muted) !important;
+.gmud-main-wrapper {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 
-.border-theme {
-  border-color: var(--color-border) !important;
+.gmud-topbar {
+  background-color: var(--gmud-bg-surface);
+  border-bottom: 1px solid var(--gmud-border);
+  position: sticky;
+  top: 0;
+  z-index: 1020;
+}
+
+.gmud-card {
+  background-color: var(--gmud-bg-surface);
+  border: 1px solid var(--gmud-border);
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.gmud-brand-badge {
+  width: 34px;
+  height: 34px;
+  border-radius: 0.5rem;
+  background: var(--gmud-primary);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.95rem;
+  flex-shrink: 0;
+}
+
+[data-bs-theme='dark'] .gmud-brand-badge {
+  color: #0b1120;
+}
+
+.gmud-nav-section-title {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--gmud-text-muted);
+  padding: 0.85rem 0.75rem 0.35rem;
+}
+
+.gmud-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 0.5rem;
+  color: inherit;
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 500;
+  margin-bottom: 0.15rem;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.gmud-nav-link:hover {
+  background-color: var(--gmud-primary-soft);
+  color: var(--gmud-primary);
+}
+
+.gmud-nav-link.active {
+  background-color: var(--gmud-primary-soft);
+  color: var(--gmud-primary);
+  font-weight: 600;
+}
+
+.gmud-kpi-value {
+  font-size: 1.55rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.gmud-chart-bar-track {
+  height: 10px;
+  border-radius: 999px;
+  background-color: rgba(100, 116, 139, 0.18);
+  overflow: hidden;
+}
+
+.gmud-chart-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+
+.gmud-sort-btn {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  cursor: pointer;
+}
+
+.gmud-sort-btn:hover {
+  color: var(--gmud-primary);
+}
+
+.gmud-progress {
+  height: 7px;
+  min-width: 72px;
+}
+
+.gmud-footer {
+  border-top: 1px solid var(--gmud-border);
+  background-color: var(--gmud-bg-surface);
+  color: var(--gmud-text-muted);
+  font-size: 0.82rem;
+}
+
+.gmud-border {
+  border-color: var(--gmud-border) !important;
+}
+
+.gmud-modal-backdrop {
+  background-color: rgba(15, 23, 42, 0.58);
+}
+
+.modal-content,
+.offcanvas,
+.dropdown-menu {
+  background-color: var(--gmud-bg-surface);
+  border-color: var(--gmud-border);
+}
+
+.table > :not(caption) > * > * {
+  border-bottom-color: var(--gmud-border);
+}
+
+.page-link {
+  border-color: var(--gmud-border);
 }
